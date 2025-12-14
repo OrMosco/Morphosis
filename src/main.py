@@ -12,19 +12,41 @@ except ImportError:
 # ---------------------------------------------------------
 # SystemItem class (inline)
 # ---------------------------------------------------------
+try:
+    import rooms
+    importlib.reload(rooms)
+except ImportError:
+    rooms = None
+
+try:
+    import clash_detector
+    importlib.reload(clash_detector)
+except ImportError:
+    clash_detector = None
+
 class SystemItem:
     """
     Represents one MEP system slice, defined by:
     - radius of the circle (controls height)
     - clearance left/right (controls width)
     - color (for visualization)
+    - priority (for clash resolution - lower = higher priority)
+    - geometry (rectangle, circle, main_line, branch_lines)
     """
 
-    def __init__(self, radius, clearance_left, clearance_right, color=None):
+    def __init__(self, radius, clearance_left, clearance_right, color=None, name=None, priority=50):
         self.radius = radius
         self.clearance_left = clearance_left
         self.clearance_right = clearance_right
         self.color = color
+        self.name = name
+        self.priority = priority
+        
+        # Geometry components
+        self.rectangle = None
+        self.circle = None
+        self.main_line = None
+        self.branch_lines = []
 
     def get_size(self):
         """
@@ -44,6 +66,20 @@ class SystemItem:
         # Center the circle vertically within the rectangle (remember rectangles go downward)
         center_y = rect_start_y - height / 2
         return rg.Point3d(center_x, center_y, 0)
+    
+    def get_all_geometry(self):
+        """
+        Returns all geometry associated with this system
+        """
+        geom = []
+        if self.rectangle:
+            geom.append(self.rectangle)
+        if self.circle:
+            geom.append(self.circle)
+        if self.main_line:
+            geom.append(self.main_line)
+        geom.extend(self.branch_lines)
+        return geom
 
 
 # ---------------------------------------------------------
@@ -195,31 +231,38 @@ def run():
         clr.AddReference("System.Drawing")
         from System.Drawing import Color
         data = {
-            "Supply Air": {"radius": 6, "clearance_left": 2, "clearance_right": 2, "color": Color.Blue},
-            "Return Air": {"radius": 6, "clearance_left": 2, "clearance_right": 2, "color": Color.Magenta},
-            "Exhaust Air": {"radius": 5, "clearance_left": 2, "clearance_right": 2, "color": Color.Yellow},
-            "Sanitary": {"radius": 4, "clearance_left": 1, "clearance_right": 1, "color": Color.Green},
-            "Storm": {"radius": 4, "clearance_left": 1, "clearance_right": 1, "color": Color.Purple},
-            "Fire Protection": {"radius": 3, "clearance_left": 1, "clearance_right": 1, "color": Color.Red},
-            "Electrical": {"radius": 2, "clearance_left": 1, "clearance_right": 1, "color": Color.Orange}
+            "Vent Bath": {"radius": 11, "clearance_left": 5, "clearance_right": 2, "color": Color.Blue},
+            "Vent Kitchens": {"radius": 6, "clearance_left": 2, "clearance_right": 2, "color": Color.Magenta},
+            "Drainage HVAC": {"radius": 5, "clearance_left": 2, "clearance_right": 2, "color": Color.Yellow},
+            "Drainage": {"radius": 4, "clearance_left": 1, "clearance_right": 1, "color": Color.Green},
+            "Water": {"radius": 4, "clearance_left": 1, "clearance_right": 1, "color": Color.Purple},
+            "Gas": {"radius": 2, "clearance_left": 7, "clearance_right": 1, "color": Color.Red},
+            "Sprinklers": {"radius": 8, "clearance_left": 1, "clearance_right": 1, "color": Color.Orange},
+            "Electrical": {"radius": 3, "clearance_left": 1, "clearance_right": 1, "color": Color.Cyan},
+            "Communication": {"radius": 2, "clearance_left": 1, "clearance_right": 1, "color": Color.Brown}
         }
 
     # Create a list of systems using the definitions
-    systems = [
-        SystemItem(**data["Supply Air"]),
-        SystemItem(**data["Return Air"]),
-        SystemItem(**data["Sanitary"]),
-        SystemItem(**data["Electrical"]),
-        SystemItem(**data["Fire Protection"]),
-        SystemItem(**data["Exhaust Air"]),
-        SystemItem(**data["Storm"])
-    ]
+    system_names = ["Vent Bath", "Vent Kitchens", "Drainage HVAC", "Drainage", 
+                    "Water", "Gas", "Sprinklers", "Electrical", "Communication"]
+    
+    systems = []
+    for name in system_names:
+        system_data = data[name]
+        systems.append(SystemItem(
+            radius=system_data["radius"],
+            clearance_left=system_data["clearance_left"],
+            clearance_right=system_data["clearance_right"],
+            color=system_data["color"],
+            name=name,
+            priority=system_data.get("priority", 50)  # Default mid-priority if not specified
+        ))
 
     # Convert systems → sizes[(width,height)]
     sizes_row1 = [s.get_size() for s in systems]
 
     # Pick which systems move to next row
-    drop_indices = [0]  # Example: dropping Sanitary, Fire, Storm
+    drop_indices = []  # Example: dropping Sanitary, Fire, Storm
 
     # Set clearance between rows
     row_clearance = 2  # Add this parameter to control vertical spacing between rows
@@ -231,59 +274,194 @@ def run():
     hanger_vector = rg.Vector3d(0, 500, 0)
     hanger_lines = []
 
+    # Generate the room curves
+    rooms_curves = []
+    rooms_centers = []
+    room_info = []
+    if rooms:
+        rooms_curves, rooms_centers, room_info = rooms.create_rooms_from_data(rooms.ROOMS_DATA)
+
     # First row rectangles
     start_point = rg.Point3d(0, 0, 0)
-    row1 = create_rectangle_row(start_point, sizes_row1_kept)
-    bbox1, bbox1_curve = bounding_box_as_polyline(row1)
-    
-    # Create circles and collect colors for first row
-    circles_row1 = []
-    colors_row1 = []
     x = start_point.X
     y = start_point.Y
     
+    row1 = []
+    circles_row1 = []
+    colors_row1 = []
+    
     for i, system in enumerate(systems):
         if i not in drop_indices:
+            width, height = system.get_size()
+            
+            # Create rectangle
+            p0 = rg.Point3d(x, y, 0)
+            p1 = rg.Point3d(x + width, y, 0)
+            p2 = rg.Point3d(x + width, y - height, 0)
+            p3 = rg.Point3d(x, y - height, 0)
+            poly = rg.Polyline([p0, p1, p2, p3, p0])
+            system.rectangle = poly.ToNurbsCurve()
+            row1.append(system.rectangle)
+            
+            # Create circle
             center = system.get_circle_center(x, y)
             circle = rg.Circle(center, system.radius)
-            circles_row1.append(circle.ToNurbsCurve())
+            system.circle = circle.ToNurbsCurve()
+            circles_row1.append(system.circle)
             colors_row1.append(system.color)
             
-            width, _ = system.get_size()
-            
-            # Create hanger line from midpoint of top edge (Row 1 only)
+            # Create main line (hanger line) from midpoint of top edge
+            # Z value is set to negative of the system's radius
             mid_x = x + width / 2
             mid_y = y
-            p_start = rg.Point3d(mid_x, mid_y, 0)
+            z_value = -system.radius
+            p_start = rg.Point3d(mid_x, mid_y, z_value)
             p_end = p_start + hanger_vector
-            hanger_lines.append(rg.Line(p_start, p_end).ToNurbsCurve())
+            system.main_line = rg.Line(p_start, p_end).ToNurbsCurve()
+            hanger_lines.append(system.main_line)
 
             x += width
+    
+    bbox1, bbox1_curve = bounding_box_as_polyline(row1)
 
     # Second row rectangles with clearance
     start2 = bottom_left_start_point(bbox1, offset=row_clearance)
-    row2 = create_rectangle_row(start2, sizes_dropped)
-    bbox2, bbox2_curve = bounding_box_as_polyline(row2)
-    
-    # Create circles and collect colors for second row
-    circles_row2 = []
-    colors_row2 = []
     x = start2.X
     y = start2.Y
     
+    row2 = []
+    circles_row2 = []
+    colors_row2 = []
+    
     for i in drop_indices:
         system = systems[i]
+        width, height = system.get_size()
+        
+        # Create rectangle
+        p0 = rg.Point3d(x, y, 0)
+        p1 = rg.Point3d(x + width, y, 0)
+        p2 = rg.Point3d(x + width, y - height, 0)
+        p3 = rg.Point3d(x, y - height, 0)
+        poly = rg.Polyline([p0, p1, p2, p3, p0])
+        system.rectangle = poly.ToNurbsCurve()
+        row2.append(system.rectangle)
+        
+        # Create circle
         center = system.get_circle_center(x, y)
         circle = rg.Circle(center, system.radius)
-        circles_row2.append(circle.ToNurbsCurve())
+        system.circle = circle.ToNurbsCurve()
+        circles_row2.append(system.circle)
         colors_row2.append(system.color)
         
-        width, _ = system.get_size()
         x += width
+    
+    bbox2, bbox2_curve = bounding_box_as_polyline(row2)
 
     # Create dimension bars on the left side
     dimensions = create_dimension_bars(bbox1, bbox2, row_clearance)
 
-    # Return rectangles, bounding boxes, circles, dimensions, and hanger lines
-    # (Restored to single list output so geometry is visible in Grasshopper)
-    return row1 + [bbox1_curve] + row2 + [bbox2_curve] + circles_row1 + circles_row2 + dimensions + hanger_lines
+    # Create branch lines from room centers to closest points on hanger lines
+    branch_lines = []
+    if rooms and room_info:
+        for i, room_center in enumerate(rooms_centers):
+            # Get the MEP type for this room
+            mep_type = room_info[i]["mep"].get("type", "")
+            
+            # Find the system that matches this MEP type
+            for system in systems:
+                if system.name == mep_type and system.main_line:
+                    # Get the hanger line curve
+                    hanger_curve = system.main_line
+                    
+                    # Set room center at the same z value as the MEP system (negative radius)
+                    z_value = -system.radius
+                    room_center_adjusted = rg.Point3d(room_center.X, room_center.Y, z_value)
+                    
+                    # Find closest point on the hanger line
+                    success, t = hanger_curve.ClosestPoint(room_center_adjusted)
+                    if success:
+                        closest_pt = hanger_curve.PointAt(t)
+                        
+                        # Create branch line from adjusted room center to closest point
+                        branch_line = rg.Line(room_center_adjusted, closest_pt).ToNurbsCurve()
+                        system.branch_lines.append(branch_line)
+                        branch_lines.append(branch_line)
+                    break
+
+    # === CLASH DETECTION ===
+    clash_results = None
+    clash_points = []
+    cluster_centers = []
+    bend_previews = []
+    pipe_geometry = []
+    
+    if clash_detector:
+        print("\n=== RUNNING CLASH DETECTION ===")
+        
+        config = {
+            'cluster_distance': 2000.0,
+            'overlap_threshold': 50.0,
+            'safety_margin': 100.0,
+            'sample_distance': 500.0,
+            'generate_pipes': True  # Enable 3D pipe geometry visualization
+        }
+        
+        clash_results = clash_detector.detect_clashes(systems, config)
+        
+        # Print detailed results
+        print("\n=== CLASH DETECTION RESULTS ===")
+        print("Total segments: {}".format(clash_results['debug_data']['total_segments']))
+        print("  Main lines: {}".format(clash_results['debug_data']['segments_by_role'].get('main', 0)))
+        print("  Branch lines: {}".format(clash_results['debug_data']['segments_by_role'].get('branch', 0)))
+        print("\nTotal clashes: {}".format(clash_results['debug_data']['clashes_detected']))
+        
+        if clash_results['debug_data']['clashes_by_segment']:
+            print("\nClashes per segment:")
+            for seg_id, count in clash_results['debug_data']['clashes_by_segment'].items():
+                print("  {}: {} clashes".format(seg_id, count))
+        
+        print("\nTotal clusters: {}".format(clash_results['debug_data']['clusters_formed']))
+        
+        if clash_results['debug_data']['clusters_by_segment']:
+            print("\nClusters per segment:")
+            for seg_id, count in clash_results['debug_data']['clusters_by_segment'].items():
+                print("  {}: {} clusters".format(seg_id, count))
+        
+        print("\nBend decisions: {} clusters require bends".format(clash_results['debug_data']['bends_required']))
+        
+        if clash_results['debug_data']['bend_reasons']:
+            print("\nBend reasons:")
+            for seg_id, reasons in clash_results['debug_data']['bend_reasons'].items():
+                print("  Segment {}:".format(seg_id))
+                for reason in reasons:
+                    print("    - {}".format(reason))
+        
+        print("\nBend geometry generation:")
+        print("  Bends applied: {}".format(clash_results['debug_data']['bends_applied']))
+        print("  Bends failed: {}".format(clash_results['debug_data']['bends_failed']))
+        
+        clash_points = clash_results['debug_geometry']['clash_points']
+        cluster_centers = clash_results['debug_geometry']['cluster_centers']
+        bend_previews = clash_results['debug_geometry']['bend_previews']
+        pipe_geometry = clash_results['debug_geometry']['pipe_geometry']
+        print("\nVisualization geometry:")
+        print("  Clash points: {}".format(len(clash_points)))
+        print("  Cluster centers: {}".format(len(cluster_centers)))
+        print("  Bend preview curves: {}".format(len(bend_previews)))
+        if pipe_geometry:
+            print("  3D Pipe surfaces: {}".format(len(pipe_geometry)))
+        print("=================================\n")
+        
+        # Rebuild branch_lines from systems to get updated bent geometry
+        branch_lines = []
+        for system in systems:
+            branch_lines.extend(system.branch_lines)
+        
+        # Rebuild hanger_lines from systems to get updated bent geometry
+        hanger_lines = []
+        for system in systems:
+            if system.main_line:
+                hanger_lines.append(system.main_line)
+
+    # Return all geometry (branch_lines and hanger_lines now contain bent geometry, no need for bend_previews)
+    return row1 + [bbox1_curve] + row2 + [bbox2_curve] + circles_row1 + circles_row2 + dimensions + hanger_lines + rooms_curves + rooms_centers + branch_lines  + pipe_geometry
