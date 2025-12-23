@@ -113,12 +113,16 @@ def run():
     )
     bbox1, bbox1_curve = geometry_builder.bounding_box_as_polyline(row1)
     
-    # === 5. CREATE CORRIDOR PATHS (MAIN LINES) ===
-    _create_corridor_paths(systems, start_point)
+    # === 5. SEPARATE SYSTEMS INTO ROWS ===
+    row1_systems = [s for i, s in enumerate(systems) if i not in drop_indices]
+    row2_systems = [systems[i] for i in drop_indices]
     
-    # === 6. CREATE ROW 2 GEOMETRY ===
+    # === 6. CREATE CORRIDOR PATHS FOR ROW 1 ===
+    _create_corridor_paths(row1_systems, start_point)
+    
+    # === 7. CREATE ROW 2 GEOMETRY ===
     start2 = geometry_builder.bottom_left_start_point(bbox1, offset=row_clearance)
-    dropped_systems = [systems[i] for i in drop_indices]
+    dropped_systems = row2_systems
     
     row2 = []
     circles_row2 = []
@@ -131,13 +135,13 @@ def run():
         )
         bbox2, bbox2_curve = geometry_builder.bounding_box_as_polyline(row2)
     
-    # === 7. CREATE DIMENSIONS ===
+    # === 8. CREATE DIMENSIONS ===
     dimensions = dimension_builder.create_dimension_bars(bbox1, bbox2, row_clearance)
     
-    # === 8. CREATE BRANCH LINES ===
+    # === 9. CREATE BRANCH LINES ===
     branch_lines = branch_builder.create_branch_lines(systems, rooms_centers, room_info)
     
-    # === 9. RUN CLASH DETECTION ===
+    # === 10. RUN CLASH DETECTION ===
     clash_results = _run_clash_detection(systems)
     
     # Extract pipe geometry from clash results
@@ -147,11 +151,11 @@ def run():
         if pipe_geometry:
             print("\nExtracted {} pipe surfaces for visualization".format(len(pipe_geometry)))
     
-    # === 10. REBUILD GEOMETRY AFTER BENDS ===
+    # === 11. REBUILD GEOMETRY AFTER BENDS ===
     main_lines = [s.main_line for s in systems if s.main_line]
     branch_lines = [bl for s in systems for bl in s.branch_lines]
     
-    # === 11. RETURN ALL GEOMETRY ===
+    # === 12. RETURN ALL GEOMETRY ===
     result = row1 + circles_row1
     if bbox1_curve:
         result.append(bbox1_curve)
@@ -210,8 +214,8 @@ def _load_rooms():
 
 
 def _create_corridor_paths(systems, start_point):
-    """Generate corridor paths for all systems (becomes their main_line)."""
-    if not corridor_path:
+    """Generate corridor paths for given systems (becomes their main_line)."""
+    if not corridor_path or not systems:
         return
     
     base_corridor = corridor_path.example_curve()
@@ -219,7 +223,7 @@ def _create_corridor_paths(systems, start_point):
     x = start_point.X
     first_mid_x = None
     
-    for i, system in enumerate(systems[:9]):  # All 9 systems
+    for i, system in enumerate(systems):  # Process all provided systems
         width, _ = system.get_size()
         mid_x = x + width / 2
         
