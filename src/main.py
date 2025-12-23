@@ -24,6 +24,12 @@ try:
 except ImportError:
     clash_detector = None
 
+try:
+    import corridor_path
+    importlib.reload(corridor_path)
+except ImportError:
+    corridor_path = None
+
 class SystemItem:
     """
     Represents one MEP system slice, defined by:
@@ -270,10 +276,6 @@ def run():
     sizes_row1_kept = [s for i, s in enumerate(sizes_row1) if i not in drop_indices]
     sizes_dropped = [sizes_row1[i] for i in drop_indices]
 
-    # Define the hanger vector (line going up 5 units)
-    hanger_vector = rg.Vector3d(0, 500, 0)
-    hanger_lines = []
-
     # Generate the room curves
     rooms_curves = []
     rooms_centers = []
@@ -310,19 +312,53 @@ def run():
             circles_row1.append(system.circle)
             colors_row1.append(system.color)
             
-            # Create main line (hanger line) from midpoint of top edge
-            # Z value is set to negative of the system's radius
-            mid_x = x + width / 2
-            mid_y = y
-            z_value = -system.radius
-            p_start = rg.Point3d(mid_x, mid_y, z_value)
-            p_end = p_start + hanger_vector
-            system.main_line = rg.Line(p_start, p_end).ToNurbsCurve()
-            hanger_lines.append(system.main_line)
+            # Main line will be set by corridor path below
 
             x += width
     
     bbox1, bbox1_curve = bounding_box_as_polyline(row1)
+
+    # Generate corridor path curves for all 9 systems
+    corridor_curves = []
+    if corridor_path and systems:
+        base_corridor = corridor_path.example_curve()
+        
+        # Calculate offset distances for each system
+        offset_distances = []
+        x = start_point.X
+        first_mid_x = None
+        
+        for i, system in enumerate(systems[:9]):  # All 9 systems
+            width, _ = system.get_size()
+            mid_x = x + width / 2
+            
+            if i == 0:
+                # First system - copy to its midpoint and lower to Z = -radius
+                first_mid_x = mid_x
+                target_pt = rg.Point3d(mid_x, start_point.Y, -system.radius)
+                corridor_curve = corridor_path.copy_curve_to_point(base_corridor, target_pt)
+                system.main_line = corridor_curve  # SET AS MAIN LINE
+                corridor_curves.append(corridor_curve)
+            else:
+                # Calculate offset distance from first system
+                offset_dist = mid_x - first_mid_x
+                offset_distances.append(offset_dist)
+            
+            x += width
+        
+        # Create offset curves for systems 2-9
+        if corridor_curves and offset_distances:
+            offset_curves = corridor_path.create_offset_curves(corridor_curves[0], offset_distances)
+            corridor_curves.extend(offset_curves)
+            
+            # Lower each offset curve to its system's Z = -radius and SET AS MAIN LINE
+            for i, curve in enumerate(offset_curves):
+                system = systems[i + 1]  # offset_curves[0] corresponds to systems[1]
+                z_diff = -system.radius - (-systems[0].radius)
+                if abs(z_diff) > 0.001:
+                    curve.Translate(rg.Vector3d(0, 0, z_diff))
+                system.main_line = curve  # SET AS MAIN LINE
+                corridor_curves.append(curve)
 
     # Second row rectangles with clearance
     start2 = bottom_left_start_point(bbox1, offset=row_clearance)
@@ -457,11 +493,11 @@ def run():
         for system in systems:
             branch_lines.extend(system.branch_lines)
         
-        # Rebuild hanger_lines from systems to get updated bent geometry
-        hanger_lines = []
+        # Rebuild main_lines (corridor paths) from systems to get updated bent geometry
+        main_lines = []
         for system in systems:
             if system.main_line:
-                hanger_lines.append(system.main_line)
+                main_lines.append(system.main_line)
 
-    # Return all geometry (branch_lines and hanger_lines now contain bent geometry, no need for bend_previews)
-    return row1 + [bbox1_curve] + row2 + [bbox2_curve] + circles_row1 + circles_row2 + dimensions + hanger_lines + rooms_curves + rooms_centers + branch_lines  + pipe_geometry
+    # Return all geometry (main_lines are now corridor paths with potential bends)
+    return row1 + [bbox1_curve] + row2 + [bbox2_curve] + circles_row1 + circles_row2 + dimensions + main_lines + rooms_curves + rooms_centers + branch_lines
