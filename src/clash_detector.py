@@ -837,10 +837,10 @@ def _create_bend_for_cluster(cluster, config):
     Create bend geometry for a single cluster.
     
     Follows Phase 5 specification:
-    1. Entry point: R_self + 10 before first clash
+    1. Entry point: R_self * 2 before first clash (OR at branch start if distance < 30cm)
     2. Drop depth: (R_max_other * 2) + R_self (full diameter clearance)
     3. Horizontal pass under cluster
-    4. Exit point: R_self after last clash
+    4. Exit point: R_self * 2 after last clash (OR at branch end if distance < 30cm)
     5. Rise back to original elevation
     
     Args:
@@ -857,12 +857,15 @@ def _create_bend_for_cluster(cluster, config):
     if len(points) < 2:
         return {'success': False, 'error': 'Segment too short'}
     
-    # Get original Z elevation (from first point)
-    original_z = points[0].Z
+    # Get branch starting point and end point
+    branch_start = points[0]
+    branch_end = points[-1]
+    original_z = branch_start.Z
     
     # Constants
-    ENTRY_OFFSET = R_self *2
-    EXIT_OFFSET = R_self  *2
+    ENTRY_OFFSET = R_self * 3
+    EXIT_OFFSET = R_self * 3
+    DISTANCE_THRESHOLD = 100.0  # 30cm in mm
     
     # Step 1: Find first and last clash points
     first_clash = cluster.clashes[0]
@@ -870,6 +873,22 @@ def _create_bend_for_cluster(cluster, config):
     
     first_clash_point = first_clash.point_a
     last_clash_point = last_clash.point_a
+    
+    # **MEASURE 2D HORIZONTAL DISTANCE FROM BRANCH START TO FIRST CLASH**
+    horizontal_distance_to_first = ((first_clash_point.X - branch_start.X)**2 + 
+                                    (first_clash_point.Y - branch_start.Y)**2)**0.5
+    
+    # **MEASURE 2D HORIZONTAL DISTANCE FROM LAST CLASH TO BRANCH END**
+    horizontal_distance_to_end = ((branch_end.X - last_clash_point.X)**2 + 
+                                  (branch_end.Y - last_clash_point.Y)**2)**0.5
+    
+    print(f"\n[Bend Measurement] Segment {segment.system_name}({segment.role}) #{segment.segment_id}:")
+    print(f"  Branch start: ({branch_start.X:.1f}, {branch_start.Y:.1f})")
+    print(f"  First clash:  ({first_clash_point.X:.1f}, {first_clash_point.Y:.1f})")
+    print(f"  Last clash:   ({last_clash_point.X:.1f}, {last_clash_point.Y:.1f})")
+    print(f"  Branch end:   ({branch_end.X:.1f}, {branch_end.Y:.1f})")
+    print(f"  Distance start -> first clash: {horizontal_distance_to_first:.2f}mm ({horizontal_distance_to_first/1000:.3f}m)")
+    print(f"  Distance last clash -> end:    {horizontal_distance_to_end:.2f}mm ({horizontal_distance_to_end/1000:.3f}m)")
     
     # Step 2: Compute maximum radius from conflicting segments
     R_max_other = 0.0
@@ -880,7 +899,7 @@ def _create_bend_for_cluster(cluster, config):
     DROP_DEPTH = R_max_other * 2.0 + R_self
     Z_down = original_z - DROP_DEPTH
     
-    # Step 3: Compute segment direction (approximate from overall direction)
+    # Step 3: Compute segment direction (horizontal XY plane)
     direction = rg.Vector3d(
         points[-1].X - points[0].X,
         points[-1].Y - points[0].Y,
@@ -892,33 +911,39 @@ def _create_bend_for_cluster(cluster, config):
     
     direction.Unitize()
     
-    # Step 4: Compute entry point (before first clash)
-    P_entry = rg.Point3d(
-        first_clash_point.X - direction.X * ENTRY_OFFSET,
-        first_clash_point.Y - direction.Y * ENTRY_OFFSET,
-        original_z
-    )
+    # Step 4: DECISION - Where does the drop start?
+    if horizontal_distance_to_first < DISTANCE_THRESHOLD:
+        # Drop starts at branch starting point
+        P_entry = branch_start
+        print(f"  Decision: Drop at branch start (distance {horizontal_distance_to_first:.2f}mm < {DISTANCE_THRESHOLD:.2f}mm)")
+    else:
+        # Drop starts ENTRY_OFFSET before first clash
+        P_entry = rg.Point3d(
+            first_clash_point.X - direction.X * ENTRY_OFFSET,
+            first_clash_point.Y - direction.Y * ENTRY_OFFSET,
+            original_z
+        )
+        print(f"  Decision: Drop before clash (distance {horizontal_distance_to_first:.2f}mm >= {DISTANCE_THRESHOLD:.2f}mm)")
     
-    # Step 5: Compute down point
+    # Step 5: Compute down point (vertical drop from entry)
     P_down = rg.Point3d(P_entry.X, P_entry.Y, Z_down)
     
-    # Step 6: Compute exit point (after last clash)
-    exit_x = last_clash_point.X + direction.X * EXIT_OFFSET
-    exit_y = last_clash_point.Y + direction.Y * EXIT_OFFSET
+    # Step 6: DECISION - Where does the rise happen?
+    if horizontal_distance_to_end < DISTANCE_THRESHOLD:
+        # Rise at branch end point
+        P_under = rg.Point3d(branch_end.X, branch_end.Y, Z_down)
+        P_up = branch_end
+        print(f"  Decision: Rise at branch end (distance {horizontal_distance_to_end:.2f}mm < {DISTANCE_THRESHOLD:.2f}mm)")
+    else:
+        # Rise EXIT_OFFSET after last clash
+        exit_x = last_clash_point.X + direction.X * EXIT_OFFSET
+        exit_y = last_clash_point.Y + direction.Y * EXIT_OFFSET
+        P_under = rg.Point3d(exit_x, exit_y, Z_down)
+        P_up = rg.Point3d(exit_x, exit_y, original_z)
+        print(f"  Decision: Rise after clash (distance {horizontal_distance_to_end:.2f}mm >= {DISTANCE_THRESHOLD:.2f}mm)")
     
-    # Step 7: Compute under-pass point
-    P_under = rg.Point3d(exit_x, exit_y, Z_down)
-    
-    # Step 8: Compute up point
-    P_up = rg.Point3d(exit_x, exit_y, original_z)
-    
-    # Step 9: Validation checks
-    # Check 1: Entry before cluster
-    entry_to_first = first_clash_point.X - P_entry.X
-    if entry_to_first * direction.X < 0:
-        return {'success': False, 'error': 'Entry point not before first clash'}
-    
-    # Check 2: No zero-length segments
+    # Step 7: Validation checks
+    # Check 1: No zero-length segments
     if P_entry.DistanceTo(P_down) < 0.1:
         return {'success': False, 'error': 'Zero-length vertical drop'}
     if P_down.DistanceTo(P_under) < 0.1:
@@ -926,8 +951,7 @@ def _create_bend_for_cluster(cluster, config):
     if P_under.DistanceTo(P_up) < 0.1:
         return {'success': False, 'error': 'Zero-length vertical rise'}
     
-    # Step 10: Find insertion indices in original polyline
-    # Find where to split the original polyline
+    # Step 8: Find insertion indices in original polyline
     entry_param = _find_closest_parameter_on_polyline(P_entry, points)
     exit_param = _find_closest_parameter_on_polyline(P_up, points)
     
@@ -943,11 +967,12 @@ def _create_bend_for_cluster(cluster, config):
     # Add bend sequence
     new_points.extend([P_entry, P_down, P_under, P_up])
     
-    # Add points after exit
-    for i, pt in enumerate(points):
-        param = float(i) / (len(points) - 1)
-        if param > exit_param:
-            new_points.append(pt)
+    # Add points after exit (only if exit is not at branch end)
+    if horizontal_distance_to_end >= DISTANCE_THRESHOLD:
+        for i, pt in enumerate(points):
+            param = float(i) / (len(points) - 1)
+            if param > exit_param:
+                new_points.append(pt)
     
     # Final validation: must have at least 2 points
     if len(new_points) < 2:
@@ -958,8 +983,13 @@ def _create_bend_for_cluster(cluster, config):
         'new_points': new_points,
         'error': None,
         'metadata': {
-            'entry_offset': ENTRY_OFFSET,
+            'entry_offset': ENTRY_OFFSET if horizontal_distance_to_first >= DISTANCE_THRESHOLD else 0,
+            'exit_offset': EXIT_OFFSET if horizontal_distance_to_end >= DISTANCE_THRESHOLD else 0,
             'drop_depth': DROP_DEPTH,
+            'horizontal_distance_to_first': horizontal_distance_to_first,
+            'horizontal_distance_to_end': horizontal_distance_to_end,
+            'drop_at_start': horizontal_distance_to_first < DISTANCE_THRESHOLD,
+            'rise_at_end': horizontal_distance_to_end < DISTANCE_THRESHOLD,
             'systems_encountered': [clash.segment_b.system_name for clash in cluster.clashes]
         }
     }
