@@ -55,7 +55,7 @@ MEP_SYSTEMS_DATA = {
         "priority": 10  # High priority (fire safety)
     },
     "Electrical": {
-        "radius": 3, 
+        "radius": 5, 
         "clearance_left": 20, 
         "clearance_right": 20, 
         "color": Color.Cyan,
