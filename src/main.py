@@ -147,12 +147,17 @@ def run():
     # === 10. RUN CLASH DETECTION ===
     clash_results = _run_clash_detection(systems)
     
-    # Extract pipe geometry from clash results
+    # Extract pipe geometry and bend points from clash results
     pipe_geometry = []
+    bend_points = []
     if clash_results and 'debug_geometry' in clash_results:
         pipe_geometry = clash_results['debug_geometry'].get('pipe_geometry', [])
         if pipe_geometry:
             print("\nExtracted {} pipe surfaces for visualization".format(len(pipe_geometry)))
+        
+        bend_points = clash_results['debug_geometry'].get('bend_points', [])
+        if bend_points:
+            print("Extracted {} bend control points for visualization".format(len(bend_points)))
     
     # === 11. REBUILD GEOMETRY AFTER BENDS ===
     main_lines = [s.main_line for s in systems if s.main_line]
@@ -166,7 +171,7 @@ def run():
     if bbox2_curve:
         result.append(bbox2_curve)
     result.extend(dimensions + main_lines + rooms_curves + rooms_centers + branch_lines)
-    
+    """"
     # Add debug offset curves (before Z translation)
     if debug_offset_curves:
         result.extend(debug_offset_curves)
@@ -177,6 +182,11 @@ def run():
         result.extend(z_translated_curves)
         print("Added {} Z-translated curves (before bending) for debugging".format(len(z_translated_curves)))
     
+    # Add bend control points for debugging
+    if bend_points:
+        result.extend(bend_points)
+        print("Added {} bend control points for debugging".format(len(bend_points)))
+    """
     return result
 
 

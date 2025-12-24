@@ -188,6 +188,7 @@ def detect_clashes(systems, config=None):
     debug_clash_points = []
     debug_cluster_centers = []
     debug_bend_previews = bend_results['bend_preview_curves']
+    debug_bend_points = bend_results['bend_points']
     debug_pipe_geometry = []
     
     for seg in segments:
@@ -214,7 +215,8 @@ def detect_clashes(systems, config=None):
             'clash_points': debug_clash_points,
             'cluster_centers': debug_cluster_centers,
             'bend_previews': debug_bend_previews,
-            'pipe_geometry': debug_pipe_geometry
+            'pipe_geometry': debug_pipe_geometry,
+            'bend_points': debug_bend_points
         },
         'debug_data': {
             'total_segments': len(segments),
@@ -236,7 +238,10 @@ def detect_clashes(systems, config=None):
 
 def _extract_segments_from_systems(systems, config):
     """
-    Extract pipe segments from all SystemItem instances.
+    Extract PipeSegment objects from SystemItem instances.
+    
+    Main lines: Extract original polyline vertices from NurbsCurve (preserve corners)
+    Branch lines: Extract original polyline points directly
     
     Args:
         systems: List of SystemItem instances
@@ -250,12 +255,17 @@ def _extract_segments_from_systems(systems, config):
     sample_distance = config['sample_distance']
     
     for sys_idx, system in enumerate(systems):
-        # Get priority from system (will be added to SystemItem)
-        priority = getattr(system, 'priority', 50)  # Default mid-priority
+        priority = getattr(system, 'priority', 50)
         
-        # Extract main line if it exists
+        # Extract main line if it exists - PRESERVE ORIGINAL VERTICES
         if system.main_line is not None:
-            points = _sample_curve_points(system.main_line, sample_distance)
+            # Try to extract original polyline points from the NurbsCurve
+            points = _extract_polyline_from_curve(system.main_line)
+            
+            # Fallback to sampling if extraction fails
+            if points is None or len(points) < 2:
+                points = _sample_curve_points(system.main_line, sample_distance)
+            
             if len(points) >= 2:
                 segment = PipeSegment(
                     segment_id=segment_counter,
@@ -268,29 +278,110 @@ def _extract_segments_from_systems(systems, config):
                 )
                 segments.append(segment)
                 segment_counter += 1
+                print(f"  Extracted main line: {system.name}, {len(points)} vertices (preserved)")
         
-        # Extract branch lines
-        for branch_idx, branch_line in enumerate(system.branch_lines):
-            points = _sample_curve_points(branch_line, sample_distance)
-            if len(points) >= 2:
-                segment = PipeSegment(
-                    segment_id=segment_counter,
-                    system_name=system.name,
-                    radius=system.radius,
-                    priority=priority,
-                    role="branch",
-                    owner_ref=(sys_idx, branch_idx),
-                    polyline_points=points
-                )
-                segments.append(segment)
-                segment_counter += 1
+        # Extract branch lines if they exist - PRESERVE ORIGINAL VERTICES
+        if hasattr(system, 'branch_lines') and system.branch_lines:
+            for br_idx, branch_line in enumerate(system.branch_lines):
+                if branch_line is None:
+                    continue
+                
+                # Try to extract original polyline points from the NurbsCurve
+                points = _extract_polyline_from_curve(branch_line)
+                
+                # Fallback to sampling if extraction fails
+                if points is None or len(points) < 2:
+                    points = _sample_curve_points(branch_line, sample_distance)
+                
+                if len(points) >= 2:
+                    segment = PipeSegment(
+                        segment_id=segment_counter,
+                        system_name=system.name,
+                        radius=system.radius,
+                        priority=priority,
+                        role="branch",
+                        owner_ref=(sys_idx, br_idx),
+                        polyline_points=points
+                    )
+                    segments.append(segment)
+                    segment_counter += 1
+                    print(f"  Extracted branch {br_idx}: {system.name}, {len(points)} vertices (preserved)")
     
     return segments
+
+
+def _extract_polyline_from_curve(curve):
+    """
+    Extract original polyline vertices from a NurbsCurve.
+    
+    This preserves the actual corner points that define the curve,
+    rather than sampling at regular intervals.
+    
+    Args:
+        curve: Rhino.Geometry.NurbsCurve
+    
+    Returns:
+        List of Point3d, or None if extraction fails
+    """
+    if curve is None:
+        return None
+    
+    try:
+        # Try to convert to polyline directly
+        polyline = curve.TryGetPolyline()
+        if polyline[0]:  # Success
+            points = list(polyline[1])
+            if len(points) >= 2:
+                print(f"    Extracted {len(points)} polyline vertices from curve")
+                return points
+        
+        # If curve is degree 1, extract edit points (these ARE the polyline vertices)
+        if curve.Degree == 1:
+            points = []
+            for i in range(curve.Points.Count):
+                cp = curve.Points[i]
+                points.append(rg.Point3d(cp.Location))
+            if len(points) >= 2:
+                print(f"    Extracted {len(points)} control points from degree-1 curve")
+                return points
+        
+        # For higher-degree curves, try to get greville points or sample densely
+        # These approximate the shape better than uniform sampling
+        domain = curve.Domain
+        greville_params = []
+        for i in range(curve.Points.Count):
+            param = curve.GrevilleParameter(i)
+            if param >= domain.Min and param <= domain.Max:
+                greville_params.append(param)
+        
+        if len(greville_params) >= 2:
+            points = [curve.PointAt(t) for t in greville_params]
+            print(f"    Extracted {len(points)} Greville points from curve")
+            return points
+        
+        # Last resort: dense sampling
+        length = curve.GetLength()
+        if length > 0.001:
+            num_samples = max(10, int(length / 100.0))  # Sample every 10cm
+            points = []
+            for i in range(num_samples + 1):
+                t = domain.Min + (domain.Max - domain.Min) * (i / float(num_samples))
+                points.append(curve.PointAt(t))
+            print(f"    Dense sampling: {len(points)} points from curve")
+            return points
+        
+    except Exception as e:
+        print(f"    Warning: Failed to extract polyline vertices: {str(e)}")
+        return None
+    
+    return None
 
 
 def _sample_curve_points(curve, sample_distance):
     """
     Sample points along a NurbsCurve at regular intervals.
+    
+    FALLBACK METHOD - Used only when polyline extraction fails.
     
     Args:
         curve: Rhino.Geometry.NurbsCurve
@@ -320,6 +411,8 @@ def _sample_curve_points(curve, sample_distance):
     
     # Always include end point
     points.append(curve.PointAtEnd)
+    
+    print(f"    Fallback sampling: {len(points)} points at {sample_distance}mm intervals")
     
     return points
 
@@ -794,10 +887,12 @@ def _generate_bend_geometry(bending_clusters, systems, config):
             'bends_applied': int - count of successful bends
             'failed_bends': List of failure records
             'bend_preview_curves': List of NurbsCurve for visualization
+            'bend_points': List of Point3d - all bend control points for debugging
     """
     bends_applied = 0
     failed_bends = []
     bend_preview_curves = []
+    all_bend_points = []  # Collect all bend points for debugging
     
     for cluster in bending_clusters:
         try:
@@ -813,6 +908,9 @@ def _generate_bend_geometry(bending_clusters, systems, config):
                 if bend_result['new_points']:
                     polyline = rg.Polyline(bend_result['new_points'])
                     bend_preview_curves.append(polyline.ToNurbsCurve())
+                    
+                    # Collect bend control points for visualization
+                    all_bend_points.extend(bend_result['new_points'])
             else:
                 failed_bends.append({
                     'segment_id': cluster.segment.segment_id,
@@ -825,10 +923,13 @@ def _generate_bend_geometry(bending_clusters, systems, config):
                 'reason': f"Exception: {str(e)}"
             })
     
+    print(f"\n[Bend Geometry] Collected {len(all_bend_points)} bend control points for visualization")
+    
     return {
         'bends_applied': bends_applied,
         'failed_bends': failed_bends,
-        'bend_preview_curves': bend_preview_curves
+        'bend_preview_curves': bend_preview_curves,
+        'bend_points': all_bend_points
     }
 
 
@@ -836,11 +937,16 @@ def _create_bend_for_cluster(cluster, config):
     """
     Create bend geometry for a single cluster.
     
+    Preserves ALL original polyline vertices and inserts bend geometry at the correct location.
+    The bend ONLY ADDS vertices - original vertices are never removed.
+    
+    Intermediate vertices between entry and exit are lowered to Z_down to pass under clashes.
+    
     Follows Phase 5 specification:
-    1. Entry point: R_self * 2 before first clash (OR at branch start if distance < 30cm)
+    1. Entry point: R_self * 3 before first clash (OR at branch start if distance < 30cm)
     2. Drop depth: (R_max_other * 2) + R_self (full diameter clearance)
-    3. Horizontal pass under cluster
-    4. Exit point: R_self * 2 after last clash (OR at branch end if distance < 30cm)
+    3. Horizontal pass under cluster (following original path geometry)
+    4. Exit point: R_self * 3 after last clash (OR at branch end if distance < 30cm)
     5. Rise back to original elevation
     
     Args:
@@ -874,113 +980,155 @@ def _create_bend_for_cluster(cluster, config):
     first_clash_point = first_clash.point_a
     last_clash_point = last_clash.point_a
     
-    # **MEASURE 2D HORIZONTAL DISTANCE FROM BRANCH START TO FIRST CLASH**
-    horizontal_distance_to_first = ((first_clash_point.X - branch_start.X)**2 + 
-                                    (first_clash_point.Y - branch_start.Y)**2)**0.5
-    
-    # **MEASURE 2D HORIZONTAL DISTANCE FROM LAST CLASH TO BRANCH END**
-    horizontal_distance_to_end = ((branch_end.X - last_clash_point.X)**2 + 
-                                  (branch_end.Y - last_clash_point.Y)**2)**0.5
-    
-    print(f"\n[Bend Measurement] Segment {segment.system_name}({segment.role}) #{segment.segment_id}:")
-    print(f"  Branch start: ({branch_start.X:.1f}, {branch_start.Y:.1f})")
-    print(f"  First clash:  ({first_clash_point.X:.1f}, {first_clash_point.Y:.1f})")
-    print(f"  Last clash:   ({last_clash_point.X:.1f}, {last_clash_point.Y:.1f})")
-    print(f"  Branch end:   ({branch_end.X:.1f}, {branch_end.Y:.1f})")
-    print(f"  Distance start -> first clash: {horizontal_distance_to_first:.2f}mm ({horizontal_distance_to_first/1000:.3f}m)")
-    print(f"  Distance last clash -> end:    {horizontal_distance_to_end:.2f}mm ({horizontal_distance_to_end/1000:.3f}m)")
-    
-    # Step 2: Compute maximum radius from conflicting segments
-    R_max_other = 0.0
-    for clash in cluster.clashes:
-        R_max_other = max(R_max_other, clash.segment_b.radius)
-    
-    # Drop depth: full diameter of largest conflicting pipe + own radius for full clearance
-    DROP_DEPTH = R_max_other * 2.0 + R_self
-    Z_down = original_z - DROP_DEPTH
-    
-    # Step 3: Compute segment direction (horizontal XY plane)
-    direction = rg.Vector3d(
-        points[-1].X - points[0].X,
-        points[-1].Y - points[0].Y,
-        0  # Horizontal direction only
-    )
+    # Find segment direction at first clash
+    first_clash_segment_idx = _find_segment_index_for_point(first_clash_point, points)
+    if first_clash_segment_idx >= 0 and first_clash_segment_idx < len(points) - 1:
+        local_start = points[first_clash_segment_idx]
+        local_end = points[first_clash_segment_idx + 1]
+        direction = rg.Vector3d(
+            local_end.X - local_start.X,
+            local_end.Y - local_start.Y,
+            0
+        )
+    else:
+        direction = rg.Vector3d(
+            points[-1].X - points[0].X,
+            points[-1].Y - points[0].Y,
+            0
+        )
     
     if direction.Length < 0.001:
         return {'success': False, 'error': 'Cannot determine segment direction'}
     
     direction.Unitize()
     
-    # Step 4: DECISION - Where does the drop start?
+    # Measure horizontal distances
+    horizontal_distance_to_first = ((first_clash_point.X - branch_start.X)**2 + 
+                                    (first_clash_point.Y - branch_start.Y)**2)**0.5
+    
+    horizontal_distance_to_end = ((branch_end.X - last_clash_point.X)**2 + 
+                                  (branch_end.Y - last_clash_point.Y)**2)**0.5
+    
+    print(f"\n[Bend Measurement] Segment {segment.system_name}({segment.role}) #{segment.segment_id}:")
+    print(f"  Original polyline: {len(points)} vertices")
+    print(f"  Branch start: ({branch_start.X:.1f}, {branch_start.Y:.1f}, {branch_start.Z:.1f})")
+    print(f"  First clash:  ({first_clash_point.X:.1f}, {first_clash_point.Y:.1f})")
+    print(f"  Last clash:   ({last_clash_point.X:.1f}, {last_clash_point.Y:.1f})")
+    print(f"  Branch end:   ({branch_end.X:.1f}, {branch_end.Y:.1f}, {branch_end.Z:.1f})")
+    print(f"  Distance start -> first clash: {horizontal_distance_to_first:.2f}mm")
+    print(f"  Distance last clash -> end:    {horizontal_distance_to_end:.2f}mm")
+    print(f"  Local direction: ({direction.X:.3f}, {direction.Y:.3f}, {direction.Z:.3f})")
+    
+    # Step 2: Compute drop depth
+    R_max_other = 0.0
+    for clash in cluster.clashes:
+        R_max_other = max(R_max_other, clash.segment_b.radius)
+    
+    DROP_DEPTH = R_max_other * 2.0 + R_self
+    Z_down = original_z - DROP_DEPTH
+    
+    print(f"  Drop depth: {DROP_DEPTH:.2f}mm, Z_down: {Z_down:.2f}")
+    
+    # Step 3: Determine entry and exit points and their insertion indices
     if horizontal_distance_to_first < DISTANCE_THRESHOLD:
-        # Drop starts at branch starting point
-        P_entry = branch_start
-        print(f"  Decision: Drop at branch start (distance {horizontal_distance_to_first:.2f}mm < {DISTANCE_THRESHOLD:.2f}mm)")
+        # Bend starts at first vertex
+        entry_insert_index = 0
+        P_entry = points[0]
+        print(f"  Decision: Drop at branch start (index 0)")
     else:
-        # Drop starts ENTRY_OFFSET before first clash
+        # Bend starts before first clash - find insertion point
         P_entry = rg.Point3d(
             first_clash_point.X - direction.X * ENTRY_OFFSET,
             first_clash_point.Y - direction.Y * ENTRY_OFFSET,
             original_z
         )
-        print(f"  Decision: Drop before clash (distance {horizontal_distance_to_first:.2f}mm >= {DISTANCE_THRESHOLD:.2f}mm)")
+        entry_insert_index = _find_insertion_index(P_entry, points)
+        print(f"  Decision: Drop before clash (insert at index {entry_insert_index})")
     
-    # Step 5: Compute down point (vertical drop from entry)
-    P_down = rg.Point3d(P_entry.X, P_entry.Y, Z_down)
-    
-    # Step 6: DECISION - Where does the rise happen?
     if horizontal_distance_to_end < DISTANCE_THRESHOLD:
-        # Rise at branch end point
-        P_under = rg.Point3d(branch_end.X, branch_end.Y, Z_down)
-        P_up = branch_end
-        print(f"  Decision: Rise at branch end (distance {horizontal_distance_to_end:.2f}mm < {DISTANCE_THRESHOLD:.2f}mm)")
+        # Bend ends at last vertex
+        exit_insert_index = len(points) - 1
+        P_exit = points[-1]
+        print(f"  Decision: Rise at branch end (index {exit_insert_index})")
     else:
-        # Rise EXIT_OFFSET after last clash
+        # Bend ends after last clash - find insertion point
         exit_x = last_clash_point.X + direction.X * EXIT_OFFSET
         exit_y = last_clash_point.Y + direction.Y * EXIT_OFFSET
-        P_under = rg.Point3d(exit_x, exit_y, Z_down)
-        P_up = rg.Point3d(exit_x, exit_y, original_z)
-        print(f"  Decision: Rise after clash (distance {horizontal_distance_to_end:.2f}mm >= {DISTANCE_THRESHOLD:.2f}mm)")
+        P_exit = rg.Point3d(exit_x, exit_y, original_z)
+        exit_insert_index = _find_insertion_index(P_exit, points)
+        print(f"  Decision: Rise after clash (insert at index {exit_insert_index})")
     
-    # Step 7: Validation checks
-    # Check 1: No zero-length segments
-    if P_entry.DistanceTo(P_down) < 0.1:
-        return {'success': False, 'error': 'Zero-length vertical drop'}
-    if P_down.DistanceTo(P_under) < 0.1:
-        return {'success': False, 'error': 'Zero-length horizontal pass'}
-    if P_under.DistanceTo(P_up) < 0.1:
-        return {'success': False, 'error': 'Zero-length vertical rise'}
-    
-    # Step 8: Find insertion indices in original polyline
-    entry_param = _find_closest_parameter_on_polyline(P_entry, points)
-    exit_param = _find_closest_parameter_on_polyline(P_up, points)
-    
-    # Build new polyline
+    # Step 4: Build new polyline - PRESERVE ALL ORIGINAL VERTICES
     new_points = []
     
-    # Add points before entry
-    for i, pt in enumerate(points):
-        param = float(i) / (len(points) - 1)
-        if param < entry_param:
-            new_points.append(pt)
+    print(f"\n  [Building new polyline]")
     
-    # Add bend sequence
-    new_points.extend([P_entry, P_down, P_under, P_up])
+    # Phase 1: Add all original vertices BEFORE entry point
+    for i in range(entry_insert_index + 1):
+        new_points.append(points[i])
+        print(f"    Added original vertex [{i}]: ({points[i].X:.1f}, {points[i].Y:.1f}, {points[i].Z:.1f})")
     
-    # Add points after exit (only if exit is not at branch end)
-    if horizontal_distance_to_end >= DISTANCE_THRESHOLD:
-        for i, pt in enumerate(points):
-            param = float(i) / (len(points) - 1)
-            if param > exit_param:
-                new_points.append(pt)
+    # Phase 2: Add ENTRY point (if not already at a vertex)
+    if P_entry.DistanceTo(points[entry_insert_index]) > 0.1:
+        new_points.append(P_entry)
+        print(f"    Added ENTRY point: ({P_entry.X:.1f}, {P_entry.Y:.1f}, {P_entry.Z:.1f})")
     
-    # Final validation: must have at least 2 points
-    if len(new_points) < 2:
+    # Phase 3: Add DOWN point (vertical drop)
+    P_down = rg.Point3d(P_entry.X, P_entry.Y, Z_down)
+    new_points.append(P_down)
+    print(f"    Added DOWN point: ({P_down.X:.1f}, {P_down.Y:.1f}, {P_down.Z:.1f})")
+    
+    # Phase 4: Add ALL intermediate vertices at LOWERED Z
+    # These vertices are in the clash zone and need to pass under
+    for i in range(entry_insert_index + 1, exit_insert_index):
+        pt_lowered = rg.Point3d(points[i].X, points[i].Y, Z_down)
+        new_points.append(pt_lowered)
+        print(f"    Added lowered vertex [{i}]: ({pt_lowered.X:.1f}, {pt_lowered.Y:.1f}, {pt_lowered.Z:.1f}) [original Z: {points[i].Z:.1f}]")
+    
+    # Phase 5: Add UNDER point (horizontal end point at Z_down, before rise)
+    P_under = rg.Point3d(P_exit.X, P_exit.Y, Z_down)
+    new_points.append(P_under)
+    print(f"    Added UNDER point: ({P_under.X:.1f}, {P_under.Y:.1f}, {P_under.Z:.1f})")
+    
+    # Phase 6: Add UP point (vertical rise)
+    new_points.append(P_exit)
+    print(f"    Added UP point: ({P_exit.X:.1f}, {P_exit.Y:.1f}, {P_exit.Z:.1f})")
+    
+    # Phase 7: Add all remaining original vertices AFTER exit point
+    for i in range(exit_insert_index + 1, len(points)):
+        new_points.append(points[i])
+        print(f"    Added original vertex [{i}]: ({points[i].X:.1f}, {points[i].Y:.1f}, {points[i].Z:.1f})")
+    
+    # Remove consecutive duplicates
+    cleaned_points = [new_points[0]]
+    for i in range(1, len(new_points)):
+        if new_points[i].DistanceTo(cleaned_points[-1]) > 0.1:
+            cleaned_points.append(new_points[i])
+    
+    # Validation
+    if len(cleaned_points) < 2:
         return {'success': False, 'error': 'Invalid polyline after bend insertion'}
+    
+    print(f"\n  [Summary]")
+    print(f"    Original polyline: {len(points)} vertices")
+    print(f"    New polyline: {len(cleaned_points)} vertices")
+    print(f"    Vertices added: {len(cleaned_points) - len(points)}")
+    print(f"    Vertices before entry: {entry_insert_index + 1}")
+    print(f"    Vertices lowered (clash zone): {max(0, exit_insert_index - entry_insert_index - 1)}")
+    print(f"    Vertices after exit: {len(points) - exit_insert_index - 1}")
+    
+    # Debug: Show combined vertex list
+    print(f"\n  [Combined Vertex List - Old vs New]")
+    print(f"    OLD VERTICES:")
+    for i, pt in enumerate(points):
+        print(f"      [{i}] ({pt.X:.1f}, {pt.Y:.1f}, {pt.Z:.1f})")
+    print(f"    NEW VERTICES:")
+    for i, pt in enumerate(cleaned_points):
+        print(f"      [{i}] ({pt.X:.1f}, {pt.Y:.1f}, {pt.Z:.1f})")
     
     return {
         'success': True,
-        'new_points': new_points,
+        'new_points': cleaned_points,
         'error': None,
         'metadata': {
             'entry_offset': ENTRY_OFFSET if horizontal_distance_to_first >= DISTANCE_THRESHOLD else 0,
@@ -990,9 +1138,105 @@ def _create_bend_for_cluster(cluster, config):
             'horizontal_distance_to_end': horizontal_distance_to_end,
             'drop_at_start': horizontal_distance_to_first < DISTANCE_THRESHOLD,
             'rise_at_end': horizontal_distance_to_end < DISTANCE_THRESHOLD,
-            'systems_encountered': [clash.segment_b.system_name for clash in cluster.clashes]
+            'systems_encountered': [clash.segment_b.system_name for clash in cluster.clashes],
+            'original_vertex_count': len(points),
+            'new_vertex_count': len(cleaned_points)
         }
     }
+
+
+def _find_insertion_index(target_point, points):
+    """
+    Find the index in the polyline where target_point should be inserted.
+    Returns the index of the vertex just BEFORE the insertion point.
+    
+    Args:
+        target_point: Point3d to insert
+        points: List of Point3d defining polyline
+    
+    Returns:
+        int - index (0 to len(points)-2) where point should be inserted AFTER
+    """
+    min_dist = float('inf')
+    best_idx = 0
+    
+    for i in range(len(points) - 1):
+        p1 = points[i]
+        p2 = points[i + 1]
+        
+        # Create line segment
+        segment_vec = rg.Vector3d(p2.X - p1.X, p2.Y - p1.Y, p2.Z - p1.Z)
+        segment_length = segment_vec.Length
+        
+        if segment_length < 0.001:
+            continue
+        
+        # Project target onto segment
+        to_target = rg.Vector3d(target_point.X - p1.X, target_point.Y - p1.Y, target_point.Z - p1.Z)
+        segment_vec.Unitize()
+        projection = to_target * segment_vec
+        
+        # Clamp to segment bounds
+        t = max(0, min(segment_length, projection))
+        
+        closest_on_segment = rg.Point3d(
+            p1.X + segment_vec.X * t,
+            p1.Y + segment_vec.Y * t,
+            p1.Z + segment_vec.Z * t
+        )
+        
+        dist = target_point.DistanceTo(closest_on_segment)
+        
+        if dist < min_dist:
+            min_dist = dist
+            best_idx = i
+    
+    return best_idx
+
+
+def _find_segment_index_for_point(target_point, points):
+    """
+    Find which line segment (index) the target point is closest to.
+    
+    Args:
+        target_point: Point3d to locate
+        points: List of Point3d defining polyline
+    
+    Returns:
+        int - index of the segment start point (0 to len(points)-2)
+              Returns 0 if no valid segment found
+    """
+    min_dist = float('inf')
+    best_idx = 0
+    
+    for i in range(len(points) - 1):
+        p1 = points[i]
+        p2 = points[i + 1]
+        
+        segment_vec = rg.Vector3d(p2.X - p1.X, p2.Y - p1.Y, p2.Z - p1.Z)
+        to_target = rg.Vector3d(target_point.X - p1.X, target_point.Y - p1.Y, target_point.Z - p1.Z)
+        
+        segment_length = segment_vec.Length
+        if segment_length < 0.001:
+            continue
+        
+        segment_vec.Unitize()
+        projection = to_target * segment_vec
+        t = max(0, min(segment_length, projection))
+        
+        closest_on_segment = rg.Point3d(
+            p1.X + segment_vec.X * t,
+            p1.Y + segment_vec.Y * t,
+            p1.Z + segment_vec.Z * t
+        )
+        
+        dist = target_point.DistanceTo(closest_on_segment)
+        
+        if dist < min_dist:
+            min_dist = dist
+            best_idx = i
+    
+    return best_idx
 
 
 def _find_closest_parameter_on_polyline(target_point, points):
