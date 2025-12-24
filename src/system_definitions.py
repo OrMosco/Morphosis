@@ -62,7 +62,7 @@ MEP_SYSTEMS_DATA = {
         "priority": 70
     },
     "Communication": {
-        "radius": 3, 
+        "radius": 10, 
         "clearance_left": 1, 
         "clearance_right": 1, 
         "color": Color.Brown,

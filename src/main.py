@@ -103,7 +103,7 @@ def run():
     rooms_curves, rooms_centers, room_info = _load_rooms()
     
     # === 3. CONFIGURATION ===
-    drop_indices = []  # Systems to move to row 2
+    drop_indices = [4]  # Systems to move to row 2
     row_clearance = 2  # Vertical spacing between rows
     start_point = rg.Point3d(0, 0, 0)
     
@@ -118,7 +118,10 @@ def run():
     row2_systems = [systems[i] for i in drop_indices]
     
     # === 6. CREATE CORRIDOR PATHS FOR ROW 1 ===
-    _create_corridor_paths(row1_systems, start_point)
+    debug_offset_curves = _create_corridor_paths(row1_systems, start_point)
+    
+    # Store Z-translated curves before bending
+    z_translated_curves = [s.main_line.DuplicateCurve() for s in row1_systems if s.main_line]
     
     # === 7. CREATE ROW 2 GEOMETRY ===
     start2 = geometry_builder.bottom_left_start_point(bbox1, offset=row_clearance)
@@ -162,7 +165,17 @@ def run():
     result.extend(row2 + circles_row2)
     if bbox2_curve:
         result.append(bbox2_curve)
-    result.extend(dimensions + main_lines + rooms_curves + rooms_centers + branch_lines + pipe_geometry)
+    result.extend(dimensions + main_lines + rooms_curves + rooms_centers + branch_lines)
+    
+    # Add debug offset curves (before Z translation)
+    if debug_offset_curves:
+        result.extend(debug_offset_curves)
+        print("\nAdded {} offset curves (before Z translation) for debugging".format(len(debug_offset_curves)))
+    
+    # Add Z-translated curves (before bending)
+    if z_translated_curves:
+        result.extend(z_translated_curves)
+        print("Added {} Z-translated curves (before bending) for debugging".format(len(z_translated_curves)))
     
     return result
 
@@ -216,12 +229,13 @@ def _load_rooms():
 def _create_corridor_paths(systems, start_point):
     """Generate corridor paths for given systems (becomes their main_line)."""
     if not corridor_path or not systems:
-        return
+        return []
     
     base_corridor = corridor_path.example_curve()
     offset_distances = []
     x = start_point.X
     first_mid_x = None
+    debug_offset_curves = []  # For debugging
     
     for i, system in enumerate(systems):  # Process all provided systems
         width, _ = system.get_size()
@@ -243,6 +257,7 @@ def _create_corridor_paths(systems, start_point):
     # Create offset curves for systems 2-9
     if offset_distances and systems[0].main_line:
         offset_curves = corridor_path.create_offset_curves(systems[0].main_line, offset_distances)
+        debug_offset_curves = offset_curves[:]  # Store for debugging
         
         # Lower each offset curve to its system's Z = -radius and set as main line
         for i, curve in enumerate(offset_curves):
@@ -251,6 +266,8 @@ def _create_corridor_paths(systems, start_point):
             if abs(z_diff) > 0.001:
                 curve.Translate(rg.Vector3d(0, 0, z_diff))
             system.main_line = curve
+    
+    return debug_offset_curves
 
 
 def _run_clash_detection(systems):
