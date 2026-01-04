@@ -103,9 +103,19 @@ def run():
     rooms_curves, rooms_centers, room_info = _load_rooms()
     
     # === 3. CONFIGURATION ===
-    drop_indices = [4]  # Systems to move to row 2
-    row_clearance = 2  # Vertical spacing between rows
-    start_point = rg.Point3d(0, 0, 0)
+    drop_indices = [1,8]  # Systems to move to row 2
+    row_clearance = 0.2  # Vertical spacing between rows
+    
+    # Get start point from JSON corridor path
+    if corridor_path:
+        base_corridor = corridor_path.example_curve()
+        if base_corridor:
+            corridor_start = base_corridor.PointAtStart
+            start_point = rg.Point3d(corridor_start.X, corridor_start.Y, 0)
+        else:
+            start_point = rg.Point3d(0, 0, 0)
+    else:
+        start_point = rg.Point3d(0, 0, 0)
     
     # === 4. CREATE ROW 1 GEOMETRY ===
     row1, circles_row1, colors_row1, _ = geometry_builder.create_system_row(
@@ -163,7 +173,11 @@ def run():
     main_lines = [s.main_line for s in systems if s.main_line]
     branch_lines = [bl for s in systems for bl in s.branch_lines]
     
-    # === 12. RETURN ALL GEOMETRY ===
+    # === 12. CREATE COPY AT (0,0,0) ===
+    copy_geom = _create_copy_at_origin(row1, circles_row1, row2, circles_row2, 
+                                        bbox1_curve, bbox2_curve, start_point)
+    
+    # === 13. RETURN ALL GEOMETRY ===
     result = row1 + circles_row1
     if bbox1_curve:
         result.append(bbox1_curve)
@@ -171,6 +185,11 @@ def run():
     if bbox2_curve:
         result.append(bbox2_curve)
     result.extend(dimensions + main_lines + rooms_curves + rooms_centers + branch_lines)
+    
+    # Add the copy geometry
+    result.extend(copy_geom)
+
+    
     """"
     # Add debug offset curves (before Z translation)
     if debug_offset_curves:
@@ -189,6 +208,42 @@ def run():
     """
     return result
 
+def _create_copy_at_origin(row1, circles_row1, row2, circles_row2, bbox1_curve, bbox2_curve, original_start):
+    """Create a copy of all row geometry translated to start at (0,0,0)."""
+    copy_geom = []
+    
+    # Calculate translation vector from original start point to origin
+    translation = rg.Vector3d(-original_start.X, -original_start.Y, -original_start.Z)
+    
+    # Copy and translate row 1
+    for geom in row1 + circles_row1:
+        if geom:
+            copied = geom.Duplicate()
+            copied.Translate(translation)
+            copy_geom.append(copied)
+    
+    # Copy and translate bbox1
+    if bbox1_curve:
+        copied = bbox1_curve.Duplicate()
+        copied.Translate(translation)
+        copy_geom.append(copied)
+    
+    # Copy and translate row 2
+    for geom in row2 + circles_row2:
+        if geom:
+            copied = geom.Duplicate()
+            copied.Translate(translation)
+            copy_geom.append(copied)
+    
+    # Copy and translate bbox2
+    if bbox2_curve:
+        copied = bbox2_curve.Duplicate()
+        copied.Translate(translation)
+        copy_geom.append(copied)
+    
+    print("\nCreated {} copied geometries at origin".format(len(copy_geom)))
+    
+    return copy_geom
 
 def _load_systems():
     """Load system definitions and create SystemItem objects."""

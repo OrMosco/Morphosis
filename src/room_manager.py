@@ -81,3 +81,4 @@ def run(target_level, name_filter=None):
             text_geometry.append(text_dot)
     
     return output_geometry + text_geometry
+    

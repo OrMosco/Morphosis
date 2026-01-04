@@ -1,4 +1,7 @@
 import Rhino.Geometry as rg
+import json
+import os
+from point_utils import explode_and_get_vertices
 
 
 def curve_from_points(points):
@@ -30,20 +33,63 @@ def curve_from_points(points):
     return rg.Polyline(pts).ToNurbsCurve()
 
 
-# Example points (as requested)
-EXAMPLE_POINTS = [
+# Hardcoded fallback points
+_FALLBACK_POINTS = [
     (-235.331443, -1.650412, 0),
     (-235.331443, 842.981904, 0),
     (386.015461,842.981904, 0),
     (386.015461,1842.981904, 0),
     (686.015461,1842.981904, 0)
-    
 ]
+
+def _get_example_points():
+    """Get vertices from curve if available, otherwise use fallback points."""
+    try:
+        # Try to load points from JSON file
+        json_path = os.path.join(os.path.dirname(__file__), '..', 'data', 'user_corridor_path.json')
+        if os.path.exists(json_path):
+            with open(json_path, 'r') as f:
+                data = json.load(f)
+                # Extract (x, y, z) tuples from JSON
+                json_points = [(item['x'], item['y'], item['z']) for item in data]
+                if json_points:
+                    # Create a curve from JSON points
+                    temp_curve = curve_from_points(json_points)
+                    if temp_curve:
+                        # Extract vertices
+                        vertices = explode_and_get_vertices(temp_curve)
+                        if vertices and len(vertices) > 0:
+                            # Convert Point3d to tuples
+                            return [(pt.X, pt.Y, pt.Z) for pt in vertices]
+    except:
+        pass
+    
+    try:
+        # Fallback: Create a curve from hardcoded fallback points
+        temp_curve = curve_from_points(_FALLBACK_POINTS)
+        if temp_curve:
+            # Try to extract vertices
+            vertices = explode_and_get_vertices(temp_curve)
+            if vertices and len(vertices) > 0:
+                # Convert Point3d to tuples
+                return [(pt.X, pt.Y, pt.Z) for pt in vertices]
+    except:
+        pass
+    # Final fallback to hardcoded points
+    return _FALLBACK_POINTS
+
+# Example points - dynamically fetched to allow JSON updates
+def get_example_points():
+    """Get the current example points (refreshes from JSON each time)."""
+    return _get_example_points()
+
+# For backward compatibility - but this won't refresh automatically
+EXAMPLE_POINTS = _get_example_points()
 
 
 def example_curve():
-    """Convenience helper returning a curve from EXAMPLE_POINTS."""
-    return curve_from_points(EXAMPLE_POINTS)
+    """Convenience helper returning a curve from current example points."""
+    return curve_from_points(get_example_points())
 
 
 def copy_curve_to_point(curve, target_point):
