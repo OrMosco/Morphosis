@@ -23,10 +23,6 @@ from typing import Any, Dict, List, Set
 
 JSON_FILE_PATH = Path(r"C:\Users\Or\Documents\dalus\data\rooms_data_c.json")
 
-# Connection point offset configuration
-OFFSET_DISTANCE = 15.0  # cm between connection points
-OFFSET_DIRECTION = "X"  # "X" or "Y" axis for offset
-
 
 def load_input(path: Path) -> Dict[str, Any]:
     """
@@ -203,55 +199,6 @@ def resolve_room(
     }
 
 
-def calculate_connection_points(
-    centroid: List[float],
-    systems: List[str],
-) -> List[Dict[str, Any]]:
-    """
-    Calculate offset connection points for a room based on its systems.
-    
-    Points are arranged in a linear row centered on the centroid.
-    For odd number of systems: middle point is at centroid.
-    For even number: points are symmetric around centroid.
-    
-    Args:
-        centroid: [x, y, z] coordinates of room center.
-        systems: List of system names for this room.
-    
-    Returns:
-        List of connection point dictionaries with x, y, z, and system.
-    """
-    if not systems or not centroid:
-        return []
-    
-    connection_points = []
-    num_systems = len(systems)
-    
-    # Calculate offset index for each system (centered around 0)
-    for i, system in enumerate(systems):
-        offset_index = i - (num_systems - 1) / 2.0
-        offset_value = offset_index * OFFSET_DISTANCE
-        
-        # Apply offset based on direction
-        if OFFSET_DIRECTION == "X":
-            x = centroid[0] + offset_value
-            y = centroid[1]
-        else:  # Y direction
-            x = centroid[0]
-            y = centroid[1] + offset_value
-        
-        connection_points.append({
-            "x": x,
-            "y": y,
-            "z": 0.0,  # Always at Z=0
-            "system": system
-        })
-        
-        print(f"  System '{system}': offset={offset_value:.1f}cm -> ({x:.1f}, {y:.1f}, 0.0)")
-    
-    return connection_points
-
-
 def room_key_from_number(number: str) -> str:
     """
     Extract room key from a full room number.
@@ -269,7 +216,7 @@ def room_key_from_number(number: str) -> str:
     return ".".join(parts[1:3]) if len(parts) >= 3 else ""
 
 
-def create_json() -> None:
+def create_json() -> Dict[str, Any]:
     """
     Entry point.
 
@@ -290,35 +237,35 @@ def create_json() -> None:
             key = room_key_from_number(room.get("number", ""))
             if not key:
                 continue
-            
-            # Resolve systems and points
             resolved = resolve_room(key, available_rooms, rules_master)
-            room.update(resolved)
             
-            # Calculate connection points based on systems
-            centroid = room.get("centroid")
+            # Create labeled points based on systems
             systems = resolved.get("systems", [])
-            if centroid and systems:
-                connection_pts = calculate_connection_points(centroid, systems)
-                room["connection_points"] = connection_pts
-                # Verify it was added
-                if "connection_points" in room:
-                    print(f"DEBUG [routing_rules]: Room {room.get('number', 'N/A')} -> ADDED {len(connection_pts)} connection points for systems: {systems}")
-                else:
-                    print(f"DEBUG [routing_rules]: Room {room.get('number', 'N/A')} -> FAILED to add connection_points!")
+            centroid = room.get("centroid")
+            
+            if systems and centroid:
+                labeled_points = []
+                for i, system in enumerate(systems):
+                    # Calculate offset: Y increases by 20 for each additional point
+                    offset_y = i * 0.2
+                    point_coords = [centroid[0], centroid[1] + offset_y, centroid[2]]
+                    labeled_point = f"{system}: {point_coords}"
+                    labeled_points.append(labeled_point)
+                
+                resolved["points"] = labeled_points
             else:
-                room["connection_points"] = []
-                if not systems:
-                    print(f"DEBUG [routing_rules]: Room {room.get('number', 'N/A')} has NO SYSTEMS")
+                # No systems = empty points list
+                resolved["points"] = []
+            
+            room.update(resolved)
 
-    print(f"\nDEBUG [routing_rules]: Returning data with {len(data.get('rooms', []))} rooms")
     return data
 
 def main():
     data = create_json()
     # For demonstration purposes, we print the first room's data
     if data and "rooms" in data and len(data["rooms"]) > 0:
-        print(json.dumps(data["rooms"][0], indent=2))
+        print(json.dumps(data["rooms"][4], indent=2))
 
 if __name__ == "__main__":
     main()
