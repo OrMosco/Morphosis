@@ -1,7 +1,16 @@
 import Rhino.Geometry as rg
 import json
 import os
-from routing_rules import create_json 
+import sys
+import importlib
+
+# Reload routing_rules to get latest changes
+if 'routing_rules' in sys.modules:
+    import routing_rules
+    importlib.reload(routing_rules)
+    from routing_rules import create_json
+else:
+    from routing_rules import create_json 
 
 def run(target_level, name_filter=None):
     """
@@ -39,6 +48,15 @@ def run(target_level, name_filter=None):
                 c = room.get("centroid")
                 if c:
                     output_geometry.append(rg.Point3d(c[0], c[1], 0.0))  # Force Z=0
+                
+                # יצירת נקודות מתוך רשימת ה-points
+                points = room.get("points", [])
+                for point_str in points:
+                    # Parse the point string: "system_name: [X, Y, Z]"
+                    if ":" in point_str and "[" in point_str:
+                        coords_part = point_str.split(":", 1)[1].strip()
+                        coords = eval(coords_part)  # Convert string "[X, Y, Z]" to list
+                        output_geometry.append(rg.Point3d(coords[0], coords[1], 0.0))  # Force Z=0
 
     # מיון החדרים לפי number
     filtered_rooms.sort(key=lambda r: r.get('number', ''))
@@ -61,6 +79,13 @@ def run(target_level, name_filter=None):
                 print(f"    • {system}")
         else:
             print("  Systems: No system")
+        points = room.get('points', [])
+        if points:
+            print(f"  Points:")
+            for point in points:
+                print(f"    • {point}")
+        else:
+            print("  Points: No points")
     
     # הוספת טקסטים למספרי החדרים בריינו
     text_geometry = []
@@ -68,15 +93,22 @@ def run(target_level, name_filter=None):
         room_number = room.get('number', 'N/A')
         room_name = room.get('name', 'N/A')
         systems = room.get('systems', [])
+        points = room.get('points', [])
         c = room.get("centroid")
         if c:
             point = rg.Point3d(c[0], c[1], 0.0)  # Force Z=0
-            # יצירת טקסט עם מספר, שם ומערכות
+            # יצירת טקסט עם מספר, שם, מערכות ונקודות
             if systems:
                 systems_text = "\n".join(systems)
             else:
                 systems_text = "No system"
-            full_text = f"{room_number}\n{room_name}\n---\n{systems_text}"
+            
+            if points:
+                points_text = "\n".join(points)
+            else:
+                points_text = "No points"
+            
+            full_text = f"{room_number}\n{room_name}\n---\n{systems_text}\n---\n{points_text}"
             text_dot = rg.TextDot(full_text, point)
             text_geometry.append(text_dot)
     
