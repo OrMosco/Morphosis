@@ -31,14 +31,14 @@ def run(target_level, name_filter=None):
                 # יצירת הגיאומטריה (גבולות)
                 boundaries = room.get("boundary", [])
                 for loop in boundaries:
-                    pts = [rg.Point3d(p[0], p[1], p[2]) for p in loop]
+                    pts = [rg.Point3d(p[0], p[1], 0.0) for p in loop]  # Force Z=0
                     poly = rg.PolylineCurve(pts)
                     output_geometry.append(poly)
                 
                 # יצירת נקודת המרכז
                 c = room.get("centroid")
                 if c:
-                    output_geometry.append(rg.Point3d(c[0], c[1], c[2]))
+                    output_geometry.append(rg.Point3d(c[0], c[1], 0.0))  # Force Z=0
 
     # מיון החדרים לפי number
     filtered_rooms.sort(key=lambda r: r.get('number', ''))
@@ -70,7 +70,7 @@ def run(target_level, name_filter=None):
         systems = room.get('systems', [])
         c = room.get("centroid")
         if c:
-            point = rg.Point3d(c[0], c[1], c[2])
+            point = rg.Point3d(c[0], c[1], 0.0)  # Force Z=0
             # יצירת טקסט עם מספר, שם ומערכות
             if systems:
                 systems_text = "\n".join(systems)
