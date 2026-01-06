@@ -58,8 +58,8 @@ def create_branch_lines(systems, rooms_centers, room_info):
                         branch_curve = branch_line.ToNurbsCurve()
                         print("  Room {} ({}) -> STRAIGHT line (dx={:.2f}, dy={:.2f})".format(i, mep_type, dx, dy))
                     else:
-                        # L-shaped orthogonal polyline
-                        corner = rg.Point3d(room_center_adjusted.X, main_point.Y, room_center_adjusted.Z)
+                        # L-shaped orthogonal polyline - go straight in Y first, then turn in X
+                        corner = rg.Point3d(main_point.X, room_center_adjusted.Y, room_center_adjusted.Z)
                         branch_polyline = rg.Polyline([room_center_adjusted, corner, main_point])
                         branch_curve = branch_polyline.ToNurbsCurve()
                         print("  Room {} ({}) -> L-SHAPE (dx={:.2f}, dy={:.2f})".format(i, mep_type, dx, dy))

@@ -195,6 +195,12 @@ def run():
     # Add the copy geometry
     result.extend(copy_geom)
 
+    # Add pipe geometry for visualization
+    if pipe_geometry:
+        result.extend(pipe_geometry)
+        print("\nAdded {} pipe surfaces to Rhino output".format(len(pipe_geometry)))
+    
+
     
     """"
     # Add debug offset curves (before Z translation)
@@ -293,7 +299,7 @@ def _load_systems():
 def _load_rooms():
     """Load room geometry and data."""
     if rooms:
-        return rooms.create_rooms_from_data(rooms.ROOMS_DATA)
+        return rooms.create_rooms_from_data()
     return [], []
 
 

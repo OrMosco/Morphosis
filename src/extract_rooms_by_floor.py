@@ -1,7 +1,21 @@
 import json
 import os
+import re
 
-def extract_rooms_by_floor(input_file, floor_name, output_file):
+# System name mapping from input data to system_definitions.py
+SYSTEM_NAME_MAPPING = {
+    "bathroom vent": "Vent Bath",
+    "kitchen vent": "Vent Kitchens",
+    "ac drain": "Drainage HVAC",
+    "drainage": "Drainage",
+    "water": "Water",
+    "gas": "Gas",
+    "sprinklers": "Sprinklers",
+    "electrical": "Electrical",
+    "comms": "Communication"
+}
+
+def extract_rooms_by_floor(input_file, floor_name, output_file, x_offset=2.0, y_offset=2.0):
     """
     Extract rooms from a specific floor and convert to ROOMS_DATA format.
     
@@ -9,6 +23,8 @@ def extract_rooms_by_floor(input_file, floor_name, output_file):
         input_file: Path to rooms_systems.json
         floor_name: Floor to filter (e.g., "קומה 4", "קרקע")
         output_file: Path to output JSON file
+        x_offset: Value to add to all X coordinates (default: 0.0)
+        y_offset: Value to add to all Y coordinates (default: 0.0)
     """
     # Read the input JSON
     with open(input_file, 'r', encoding='utf-8') as f:
@@ -22,27 +38,48 @@ def extract_rooms_by_floor(input_file, floor_name, output_file):
         if room.get('level') != floor_name:
             continue
         
-        # Get systems - take the first system type if available
+        # Get systems
         systems = room.get('systems', [])
         if not systems:
             continue  # Skip rooms without systems
-        
-        # Get the type from the first system
-        system_type = systems[0] if isinstance(systems, list) and len(systems) > 0 else ""
         
         # Get points
         points = room.get('points', [])
         if not points:
             continue  # Skip rooms without points
         
+        # Create systems array with type and point pairs
+        systems_array = []
+        for i, system_type in enumerate(systems):
+            if i < len(points):  # Match each system with a point
+                point_str = points[i]
+                
+                # Extract coordinates from string like "type: [x, y, z]"
+                # Find the array part using regex
+                match = re.search(r'\[([-\d.,\s]+)\]', point_str)
+                if match:
+                    coords_str = match.group(1)
+                    # Parse the coordinates as floats
+                    coords = [float(x.strip()) for x in coords_str.split(',')]
+                    # Set Z to 0 and apply offsets to X and Y
+                    point_array = [coords[0] + x_offset, coords[1] + y_offset, 0.0]
+                else:
+                    # If parsing fails, skip this system
+                    continue
+                
+                # Map system name to match system_definitions.py
+                mapped_type = SYSTEM_NAME_MAPPING.get(system_type.lower(), system_type)
+                
+                systems_array.append({
+                    "type": mapped_type,
+                    "point": point_array
+                })
+        
         # Create room entry
         room_entry = {
             "room_id": room.get('number', ''),
             "name": room.get('name', ''),
-            "mep": {
-                "type": system_type
-            },
-            "points": points
+            "systems": systems_array
         }
         
         rooms_data.append(room_entry)
@@ -52,6 +89,7 @@ def extract_rooms_by_floor(input_file, floor_name, output_file):
         json.dump(rooms_data, f, ensure_ascii=False, indent=2)
     
     print(f"Extracted {len(rooms_data)} rooms from floor '{floor_name}'")
+    print(f"Applied offsets: X={x_offset}, Y={y_offset}")
     print(f"Output saved to: {output_file}")
     
     return rooms_data
@@ -68,8 +106,12 @@ if __name__ == "__main__":
     # Change this to the floor you want to extract
     floor_name = "קומה 4"
     
+    # Offset parameters - change these values to shift all points
+    x_offset = 0.2
+    y_offset = 0.2
+    
     # Extract rooms
-    rooms_data = extract_rooms_by_floor(input_file, floor_name, output_file)
+    rooms_data = extract_rooms_by_floor(input_file, floor_name, output_file, x_offset, y_offset)
     
     # Print summary
     print("\nSummary:")
@@ -79,5 +121,6 @@ if __name__ == "__main__":
     print("\nFirst 3 rooms:")
     for room in rooms_data[:3]:
         print(f"  - {room['name']} ({room['room_id']})")
-        print(f"    MEP Type: {room['mep']['type']}")
-        print(f"    Points: {len(room['points'])} points")
+        print(f"    Systems: {len(room['systems'])} system(s)")
+        for sys in room['systems']:
+            print(f"      - {sys['type']}: {sys['point']}")

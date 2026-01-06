@@ -1,109 +1,334 @@
 import Rhino.Geometry as rg
 import random
+import json
+import os
 
 # Room data with MEP type assignments
 ROOMS_DATA = [
-    {
-        "room_id": "ROOM_001",
-        "name": "Bathroom 1",
-        "mep": {
-            "type": "Vent Bath",
-        },
-        "points": [[2.0, 0.5, 0.0]]  # Changed to 'points' array
-    },
-    {
-        "room_id": "ROOM_002",
-        "name": "Kitchen",
-        "mep": {
-            "type": "Vent Kitchens",
-
-        },
-        "points": [[8.0, 1.5, 0.0], [8.5, 6.0, 0.0]]  # Example with multiple points
-    },
-    {
-        "room_id": "ROOM_003",
-        "name": "Utility Room",
-        "mep": {
-            "type": "Drainage HVAC",
-
-        },
-        "points": [[6.64, 1.835, 0.0]]
-    },
-    {
-        "room_id": "ROOM_004",
-        "name": "Bathroom 2",
-        "mep": {
-            "type": "Drainage",
-
-        },
-        "points": [[2.73, 10.825, 0.0]]
-    },
-    {
-        "room_id": "ROOM_005",
-        "name": "Mechanical Room",
-        "mep": {
-            "type": "Water",
-
-        },
-        "points": [[3.86, 7.6, 0.0]]
-    },
-    {
-        "room_id": "ROOM_006",
-        "name": "Office",
-        "mep": {
-            "type": "Gas",
-
-        },
-        "points": [[11.56, 7.0, 0.0]]
-    },
-    {
-        "room_id": "ROOM_007",
-        "name": "Conference Room",
-        "mep": {
-            "type": "Sprinklers",
-
-        },
-        "points": [[9.0, 5.0, 0.0]]
-    },
-    {
-        "room_id": "ROOM_008",
-        "name": "Lobby",
-        "mep": {
-            "type": "Electrical",
-
-        },
-        "points": [[6.0, 0.3, 0.0]]
-    },
-    {
-        "room_id": "ROOM_009",
-        "name": "Server Room",
-        "mep": {
-            "type": "Sprinklers",
-
-        },
-        "points": [[17.0, 3.0, 0.0]]
-    },
-
+    
+      {
+    "room_id": "L04.APT.104.A",
+    "name": "‏מטבח 959",
+    "systems": [
+      {
+        "type": "Drainage",
+        "point": [
+          -6.724884227663766,
+          27.108417836411604,
+          0.0
+        ]
+      },
+      {
+        "type": "Gas",
+        "point": [
+          -6.524884227663766,
+          27.308417836411603,
+          0.0
+        ]
+      },
+      {
+        "type": "Vent Kitchens",
+        "point": [
+          -6.124884227663766,
+          27.508417836411603,
+          0.0
+        ]
+      },
+      {
+        "type": "Water",
+        "point": [
+          -7.924884227663766,
+          27.708417836411606,
+          0.0
+        ]
+      }
+    ]
+  },
+  {
+    "room_id": "L04.APT.1.A",
+    "name": "דירה2 960",
+    "systems": [
+      {
+        "type": "Drainage HVAC",
+        "point": [
+          -8.183621980164798,
+          10.461549854210508,
+          0.0
+        ]
+      },
+      {
+        "type": "Sprinklers",
+        "point": [
+          -8.083621980164798,
+          10.661549854210508,
+          0.0
+        ]
+      }
+    ]
+  },
+  {
+    "room_id": "L04.APT.1.A",
+    "name": "‏חדר מגורים 1050",
+    "systems": [
+      {
+        "type": "Drainage HVAC",
+        "point": [
+          -8.82903371551159,
+          31.686107868672867,
+          0.0
+        ]
+      },
+      {
+        "type": "Sprinklers",
+        "point": [
+          -8.82903371551159,
+          31.886107868672866,
+          0.0
+        ]
+      }
+    ]
+  },
+  {
+    "room_id": "L04.APT.103.A",
+    "name": "‏חדר רחצה 1 1053",
+    "systems": [
+      {
+        "type": "Vent Bath",
+        "point": [
+          -10.15586889818384,
+          13.529450953449219,
+          0.0
+        ]
+      }
+    ]
+  },
+  {
+    "room_id": "L04.V.100.A",
+    "name": "אוורור שירותים 1149",
+    "systems": [
+      {
+        "type": "Vent Bath",
+        "point": [
+          -5.975706883393527,
+          21.41663109532932,
+          0.0
+        ]
+      }
+    ]
+  },
+  {
+    "room_id": "L04.APT.103.A",
+    "name": "‏שירותים 1140",
+    "systems": [
+      {
+        "type": "Vent Bath",
+        "point": [
+          -9.645106924535675,
+          19.673688374806602,
+          0.0
+        ]
+      }
+    ]
+  },
+  {
+    "room_id": "L04.APT.103.A",
+    "name": "‏חדר רחצה 2 1170",
+    "systems": [
+      {
+        "type": "Vent Bath",
+        "point": [
+          -10.3439197560394,
+          24.296394403183783,
+          0.0
+        ]
+      }
+    ]
+  },
+  {
+    "room_id": "L04.APT.103.A",
+    "name": "‏חדר רחצה 1 1171",
+    "systems": [
+      {
+        "type": "Vent Bath",
+        "point": [
+          -12.986377747852558,
+          16.77115202778598,
+          0.0
+        ]
+      }
+    ]
+  },
+  {
+    "room_id": "L04.APT.103.A",
+    "name": "‏ח. רחצה 2 1174",
+    "systems": [
+      {
+        "type": "Vent Bath",
+        "point": [
+          -4.774127657608533,
+          9.47842935222306,
+          0.0
+        ]
+      }
+    ]
+  },
+  {
+    "room_id": "L04.V.110.A",
+    "name": "‏י. מטבחים 1183",
+    "systems": [
+      {
+        "type": "Vent Kitchens",
+        "point": [
+          -6.463778738564749,
+          21.434660291125756,
+          0.0
+        ]
+      }
+    ]
+  },
+  {
+    "room_id": "L04.CA.300.A",
+    "name": "אינס+כ.אש 1211",
+    "systems": [
+      {
+        "type": "Drainage HVAC",
+        "point": [
+          -7.093848448794363,
+          18.070762830926373,
+          0.0
+        ]
+      },
+      {
+        "type": "Drainage",
+        "point": [
+          -7.093848448794363,
+          18.270762830926373,
+          0.0
+        ]
+      },
+      {
+        "type": "Water",
+        "point": [
+          -7.093848448794363,
+          18.470762830926372,
+          0.0
+        ]
+      }
+    ]
+  },
+  {
+    "room_id": "L04.CA.500.A",
+    "name": "גז 1213",
+    "systems": [
+      {
+        "type": "Gas",
+        "point": [
+          -7.123428767176662,
+          17.63092690216992,
+          0.0
+        ]
+      }
+    ]
+  },
+  {
+    "room_id": "L04.APT.103.A",
+    "name": "ח.רחצה 1251",
+    "systems": [
+      {
+        "type": "Vent Bath",
+        "point": [
+          -6.756662881449267,
+          14.607095662794116,
+          0.0
+        ]
+      }
+    ]
+  },
+  {
+    "room_id": "L04.APT.101.A",
+    "name": "א.ח דירה 1279",
+    "systems": [
+      {
+        "type": "Communication",
+        "point": [
+          -8.72590891058071,
+          24.310418666644683,
+          0.0
+        ]
+      },
+      {
+        "type": "Electrical",
+        "point": [
+          -8.92590891058071,
+          24.510418666644682,
+          0.0
+        ]
+      }
+    ]
+  },
+  {
+    "room_id": "L04.APT.101.A",
+    "name": "א.ח דירה 1289",
+    "systems": [
+      {
+        "type": "Communication",
+        "point": [
+          -7.500466762767689,
+          9.98789295922232,
+          0.0
+        ]
+      },
+      {
+        "type": "Electrical",
+        "point": [
+          -7.500466762767689,
+          10.187892959222319,
+          0.0
+        ]
+      }
+    ]
+  }
 ]
 
-def create_rooms_from_data(rooms_data):
+def load_rooms_from_json(json_file_path=None):
     """
-    Creates room data from structured room data.
-    Groups rooms with the same MEP type together.
+    Load room data from JSON file.
     
     Args:
-        rooms_data: List of room dictionaries with structure:
+        json_file_path: Path to JSON file. If None, uses default path.
+    
+    Returns:
+        List of room dictionaries from JSON
+    """
+    if json_file_path is None:
+        # Default path: assume we're in src folder, go to data folder
+        script_dir = os.path.dirname(os.path.abspath(__file__))
+        project_root = os.path.dirname(script_dir)
+        json_file_path = os.path.join(project_root, 'data', 'rooms_data_floor.json')
+    
+    with open(json_file_path, 'r', encoding='utf-8') as f:
+        rooms_data = json.load(f)
+    
+    print("Loaded {} rooms from JSON: {}".format(len(rooms_data), json_file_path))
+    return rooms_data
+
+
+def create_rooms_from_data(rooms_data=None):
+    """
+    Creates room data from structured room data.
+    Groups systems by MEP type across all rooms.
+    
+    Args:
+        rooms_data: List of room dictionaries. If None, loads from JSON.
             {
                 "room_id": str,
                 "name": str,
-                "mep": {
-                    "type": str,
-                    "radius": float,
-                    "clearance_left": float,
-                    "clearance_right": float,
-                    "color": str
-                },
-                "points": [[x, y, z], ...]  # Changed to support multiple points
+                "systems": [
+                    {
+                        "type": str,
+                        "point": [x, y, z]
+                    }
+                ]
             }
     
     Returns:
@@ -111,31 +336,35 @@ def create_rooms_from_data(rooms_data):
         - room_centers: list of lists of room points (grouped by MEP type)
         - room_info: list of dictionaries with room metadata (one per MEP type)
     """
-    # Dictionary to group rooms by MEP type
+    # Load from JSON if no data provided
+    if rooms_data is None:
+        rooms_data = load_rooms_from_json()
+    
+    # Dictionary to group systems by MEP type
     mep_groups = {}
     
     for room_data in rooms_data:
-        mep_type = room_data.get("mep", {}).get("type", "")
+        room_id = room_data.get("room_id", "")
+        room_name = room_data.get("name", "")
+        systems = room_data.get("systems", [])
         
-        # Initialize group if it doesn't exist
-        if mep_type not in mep_groups:
-            mep_groups[mep_type] = {
-                "points": [],
-                "room_ids": [],
-                "names": [],
-                "mep": room_data.get("mep", {})
-            }
-        
-        # Extract points array
-        points_data = room_data.get("points", [[0, 0, 0]])
-        
-        # Convert to Rhino points and add to group
-        for point_data in points_data:
+        for system in systems:
+            mep_type = system.get("type", "")
+            point_data = system.get("point", [0, 0, 0])
+            
+            # Initialize group if it doesn't exist
+            if mep_type not in mep_groups:
+                mep_groups[mep_type] = {
+                    "points": [],
+                    "room_ids": [],
+                    "names": []
+                }
+            
+            # Convert to Rhino point and add to group
             point = rg.Point3d(point_data[0], point_data[1], point_data[2])
             mep_groups[mep_type]["points"].append(point)
-        
-        mep_groups[mep_type]["room_ids"].append(room_data.get("room_id", ""))
-        mep_groups[mep_type]["names"].append(room_data.get("name", ""))
+            mep_groups[mep_type]["room_ids"].append(room_id)
+            mep_groups[mep_type]["names"].append(room_name)
     
     # Convert to output format
     room_centers = []
@@ -147,7 +376,7 @@ def create_rooms_from_data(rooms_data):
         info = {
             "room_ids": group_data["room_ids"],
             "names": group_data["names"],
-            "mep": group_data["mep"]
+            "mep": {"type": mep_type}
         }
         room_info.append(info)
     
