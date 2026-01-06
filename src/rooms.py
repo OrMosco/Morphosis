@@ -13,12 +13,7 @@ ROOMS_DATA = [
             "clearance_right": 2,
             "color": "blue"
         },
-        "polygon": [
-            { "x": -190.0, "y": 150.0, "z": 0.0 },
-            { "x": -196.0, "y": 150.0, "z": 0.0 },
-            { "x": -196.0, "y": 155.0, "z": 0.0 },
-            { "x": -190.0, "y": 155.0, "z": 0.0 }
-        ]
+        "points": [[2.0, 0.5, 0.0]]  # Changed to 'points' array
     },
     {
         "room_id": "ROOM_002",
@@ -30,86 +25,99 @@ ROOMS_DATA = [
             "clearance_right": 2,
             "color": "magenta"
         },
-        "polygon": [
-            { "x": 373.0, "y": 360.0, "z": 0.0 },
-            { "x": 375.0, "y": 360.0, "z": 0.0 },
-            { "x": 375.0, "y": 370.0, "z": 0.0 },
-            { "x": 373.0, "y": 370.0, "z": 0.0 }
-        ]
+        "points": [[8.0, 1.5, 0.0], [8.5, 6.0, 0.0]]  # Example with multiple points
     },
     {
         "room_id": "ROOM_003",
         "name": "Utility Room",
         "mep": {
-            "type": "Drainage",
+            "type": "Drainage HVAC",
             "radius": 4,
             "clearance_left": 1,
             "clearance_right": 1,
             "color": "green"
         },
-        "polygon": [
-            { "x": 360.0, "y": 185.0, "z": 0.0 },
-            { "x": 368.0, "y": 185.0, "z": 0.0 },
-            { "x": 368.0, "y": 182.0, "z": 0.0 },
-            { "x": 360.0, "y": 182.0, "z": 0.0 }
-        ]
+        "points": [[6.64, 1.835, 0.0]]
     },
     {
         "room_id": "ROOM_004",
         "name": "Bathroom 2",
         "mep": {
-            "type": "Vent Bath",
+            "type": "Drainage",
             "radius": 11,
             "clearance_left": 5,
             "clearance_right": 2,
             "color": "blue"
         },
-        "polygon": [
-            { "x": -375.0, "y": 1580.0, "z": 0.0 },
-            { "x": -371.0, "y": 1580.0, "z": 0.0 },
-            { "x": -371.0, "y": 1585.0, "z": 0.0 },
-            { "x": -375.0, "y": 1585.0, "z": 0.0 }
-        ]
+        "points": [[2.73, 10.825, 0.0]]
     },
     {
         "room_id": "ROOM_005",
         "name": "Mechanical Room",
         "mep": {
-            "type": "Sprinklers",
+            "type": "Water",
             "radius": 8,
             "clearance_left": 1,
             "clearance_right": 1,
             "color": "orange"
         },
-        "polygon": [
-            { "x": 380.0, "y": 70.0, "z": 0.0 },
-            { "x": 392.0, "y": 70.0, "z": 0.0 },
-            { "x": 392.0, "y": 82.0, "z": 0.0 },
-            { "x": 380.0, "y": 82.0, "z": 0.0 }
-        ]
+        "points": [[3.86, 7.6, 0.0]]
     },
     {
         "room_id": "ROOM_006",
         "name": "Office",
         "mep": {
-            "type": "Electrical",
+            "type": "Gas",
             "radius": 3,
             "clearance_left": 1,
             "clearance_right": 1,
             "color": "cyan"
         },
-        "polygon": [
-            { "x": 350.0, "y": -95.0, "z": 0.0 },
-            { "x": 362.0, "y": -95.0, "z": 0.0 },
-            { "x": 362.0, "y": -105.0, "z": 0.0 },
-            { "x": 350.0, "y": -105.0, "z": 0.0 }
-        ]
-    }
+        "points": [[11.56, 7.0, 0.0]]
+    },
+    {
+        "room_id": "ROOM_007",
+        "name": "Conference Room",
+        "mep": {
+            "type": "Sprinklers",
+            "radius": 10,
+            "clearance_left": 3,
+            "clearance_right": 3,
+            "color": "red"
+        },
+        "points": [[9.0, 5.0, 0.0]]
+    },
+    {
+        "room_id": "ROOM_008",
+        "name": "Lobby",
+        "mep": {
+            "type": "Electrical",
+            "radius": 5,
+            "clearance_left": 2,
+            "clearance_right": 2,
+            "color": "yellow"
+        },
+        "points": [[6.0, 0.3, 0.0]]
+    },
+    {
+        "room_id": "ROOM_009",
+        "name": "Server Room",
+        "mep": {
+            "type": "Sprinklers",
+            "radius": 7,
+            "clearance_left": 2,
+            "clearance_right": 2,
+            "color": "purple"
+        },
+        "points": [[17.0, 3.0, 0.0]]
+    },
+
 ]
 
 def create_rooms_from_data(rooms_data):
     """
-    Creates room curves from structured room data.
+    Creates room data from structured room data.
+    Groups rooms with the same MEP type together.
     
     Args:
         rooms_data: List of room dictionaries with structure:
@@ -123,53 +131,55 @@ def create_rooms_from_data(rooms_data):
                     "clearance_right": float,
                     "color": str
                 },
-                "polygon": [{"x": float, "y": float, "z": float}, ...]
+                "points": [[x, y, z], ...]  # Changed to support multiple points
             }
     
     Returns:
-        (room_curves, room_centers, room_info)
-        - room_curves: list of Rhino curve objects
-        - room_centers: list of centroid points
-        - room_info: list of dictionaries with room metadata
+        (room_centers, room_info)
+        - room_centers: list of lists of room points (grouped by MEP type)
+        - room_info: list of dictionaries with room metadata (one per MEP type)
     """
-    room_curves = []
+    # Dictionary to group rooms by MEP type
+    mep_groups = {}
+    
+    for room_data in rooms_data:
+        mep_type = room_data.get("mep", {}).get("type", "")
+        
+        # Initialize group if it doesn't exist
+        if mep_type not in mep_groups:
+            mep_groups[mep_type] = {
+                "points": [],
+                "room_ids": [],
+                "names": [],
+                "mep": room_data.get("mep", {})
+            }
+        
+        # Extract points array
+        points_data = room_data.get("points", [[0, 0, 0]])
+        
+        # Convert to Rhino points and add to group
+        for point_data in points_data:
+            point = rg.Point3d(point_data[0], point_data[1], point_data[2])
+            mep_groups[mep_type]["points"].append(point)
+        
+        mep_groups[mep_type]["room_ids"].append(room_data.get("room_id", ""))
+        mep_groups[mep_type]["names"].append(room_data.get("name", ""))
+    
+    # Convert to output format
     room_centers = []
     room_info = []
     
-    for room_data in rooms_data:
-        # Extract polygon points
-        polygon_data = room_data.get("polygon", [])
-        if len(polygon_data) < 3:
-            continue
-            
-        # Convert to Rhino points
-        points = [rg.Point3d(pt["x"], pt["y"], pt["z"]) for pt in polygon_data]
+    for mep_type, group_data in mep_groups.items():
+        room_centers.append(group_data["points"])
         
-        # Close the polygon if not already closed
-        if points[0] != points[-1]:
-            points.append(points[0])
-        
-        # Create polyline and convert to curve
-        poly = rg.Polyline(points)
-        curve = poly.ToNurbsCurve()
-        room_curves.append(curve)
-        
-        # Calculate center
-        amp = rg.AreaMassProperties.Compute(curve)
-        if amp:
-            room_centers.append(amp.Centroid)
-        else:
-            room_centers.append(points[0])
-        
-        # Store room metadata
         info = {
-            "room_id": room_data.get("room_id", ""),
-            "name": room_data.get("name", ""),
-            "mep": room_data.get("mep", {})
+            "room_ids": group_data["room_ids"],
+            "names": group_data["names"],
+            "mep": group_data["mep"]
         }
         room_info.append(info)
     
-    return room_curves, room_centers, room_info
+    return room_centers, room_info
 
 def create_random_rooms(count=6):
     """

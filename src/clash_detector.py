@@ -557,7 +557,7 @@ def _detect_polyline_clash(seg_a, seg_b):
     points_b = seg_b.polyline_points
     
     # Get branch endpoints for exclusion (1mm tolerance)
-    endpoint_tolerance = 1.0
+    endpoint_tolerance = 0.01
     
     # Check if segment A is a branch
     is_a_branch = (seg_a.role == "branch")
@@ -831,7 +831,7 @@ def _apply_bend_decision_logic(clusters, config):
         reasons = []
         
         # Rule 1: Cluster size >= 3
-        if cluster.cluster_size >= 1:
+        if cluster.cluster_size >= 5:
             reasons.append(f"Large cluster (size={cluster.cluster_size})")
         
         # Rule 2: Priority hierarchy - check if segment has lower priority than any conflicting segment
@@ -971,7 +971,7 @@ def _create_bend_for_cluster(cluster, config):
     # Constants
     ENTRY_OFFSET = R_self * 3
     EXIT_OFFSET = R_self * 3
-    DISTANCE_THRESHOLD = 100.0  # 30cm in mm
+    DISTANCE_THRESHOLD = 1.0  # 30cm in mm
     
     # Step 1: Find first and last clash points
     first_clash = cluster.clashes[0]

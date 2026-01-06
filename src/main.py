@@ -100,10 +100,10 @@ def run():
     systems = _load_systems()
     
     # === 2. LOAD ROOMS ===
-    rooms_curves, rooms_centers, room_info = _load_rooms()
+    rooms_centers, room_info = _load_rooms()
     
     # === 3. CONFIGURATION ===
-    drop_indices = [1,8]  # Systems to move to row 2
+    drop_indices = [0,8]  # Systems to move to row 2
     row_clearance = 0.2  # Vertical spacing between rows
     
     # Get start point from JSON corridor path
@@ -184,7 +184,13 @@ def run():
     result.extend(row2 + circles_row2)
     if bbox2_curve:
         result.append(bbox2_curve)
-    result.extend(dimensions + main_lines + rooms_curves + rooms_centers + branch_lines)
+    
+    # Flatten rooms_centers (list of lists) to display all points
+    all_room_points = []
+    for points_group in rooms_centers:
+        all_room_points.extend(points_group)
+    
+    result.extend(dimensions + main_lines + all_room_points + branch_lines)
     
     # Add the copy geometry
     result.extend(copy_geom)
@@ -288,7 +294,7 @@ def _load_rooms():
     """Load room geometry and data."""
     if rooms:
         return rooms.create_rooms_from_data(rooms.ROOMS_DATA)
-    return [], [], []
+    return [], []
 
 
 def _create_corridor_paths(systems, start_point):
@@ -341,10 +347,10 @@ def _run_clash_detection(systems):
         return None
     
     config = {
-        'cluster_distance': 2000.0,
-        'overlap_threshold': 50.0,
-        'safety_margin': 100.0,
-        'sample_distance': 500.0,
+        'cluster_distance': 2.0,
+        'overlap_threshold': 0.5,
+        'safety_margin': 1.0,
+        'sample_distance': 5.0,
         'generate_pipes': True
     }
     

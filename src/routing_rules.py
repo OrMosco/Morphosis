@@ -258,6 +258,11 @@ def create_json() -> Dict[str, Any]:
                 resolved["points"] = []
             
             room.update(resolved)
+            
+    # Write to output file
+    output_path = Path(r"C:\Users\Or\Documents\dalus\data\rooms_systems.json")
+    with output_path.open("w", encoding="utf-8") as f:
+        json.dump(data, f, indent=2, ensure_ascii=False)
 
     return data
 
@@ -265,7 +270,7 @@ def main():
     data = create_json()
     # For demonstration purposes, we print the first room's data
     if data and "rooms" in data and len(data["rooms"]) > 0:
-        print(json.dumps(data["rooms"][4], indent=2))
+        print(json.dumps(data["rooms"][0], indent=2))
 
 if __name__ == "__main__":
     main()
