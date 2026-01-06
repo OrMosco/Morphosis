@@ -238,6 +238,7 @@ def create_json() -> Dict[str, Any]:
             if not key:
                 continue
             resolved = resolve_room(key, available_rooms, rules_master)
+<<<<<<< HEAD
             
             # Create labeled points based on systems
             systems = resolved.get("systems", [])
@@ -263,6 +264,28 @@ def create_json() -> Dict[str, Any]:
     output_path = Path(r"C:\Users\Or\Documents\dalus\data\rooms_systems.json")
     with output_path.open("w", encoding="utf-8") as f:
         json.dump(data, f, indent=2, ensure_ascii=False)
+=======
+            
+            # Create labeled points based on systems
+            systems = resolved.get("systems", [])
+            centroid = room.get("centroid")
+            
+            if systems and centroid:
+                labeled_points = []
+                for i, system in enumerate(systems):
+                    # Calculate offset: Y increases by 20 for each additional point
+                    offset_y = i * 0.2
+                    point_coords = [centroid[0], centroid[1] + offset_y, centroid[2]]
+                    labeled_point = f"{system}: {point_coords}"
+                    labeled_points.append(labeled_point)
+                
+                resolved["points"] = labeled_points
+            else:
+                # No systems = empty points list
+                resolved["points"] = []
+            
+            room.update(resolved)
+>>>>>>> ba4fcf580382a6d8f43643ee65d7ada6028157cc
 
     return data
 
@@ -270,7 +293,7 @@ def main():
     data = create_json()
     # For demonstration purposes, we print the first room's data
     if data and "rooms" in data and len(data["rooms"]) > 0:
-        print(json.dumps(data["rooms"][0], indent=2))
+        print(json.dumps(data["rooms"][4], indent=2))
 
 if __name__ == "__main__":
     main()
