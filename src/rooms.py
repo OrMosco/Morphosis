@@ -8,10 +8,6 @@ ROOMS_DATA = [
         "name": "Bathroom 1",
         "mep": {
             "type": "Vent Bath",
-            "radius": 11,
-            "clearance_left": 5,
-            "clearance_right": 2,
-            "color": "blue"
         },
         "points": [[2.0, 0.5, 0.0]]  # Changed to 'points' array
     },
@@ -20,10 +16,7 @@ ROOMS_DATA = [
         "name": "Kitchen",
         "mep": {
             "type": "Vent Kitchens",
-            "radius": 6,
-            "clearance_left": 2,
-            "clearance_right": 2,
-            "color": "magenta"
+
         },
         "points": [[8.0, 1.5, 0.0], [8.5, 6.0, 0.0]]  # Example with multiple points
     },
@@ -32,10 +25,7 @@ ROOMS_DATA = [
         "name": "Utility Room",
         "mep": {
             "type": "Drainage HVAC",
-            "radius": 4,
-            "clearance_left": 1,
-            "clearance_right": 1,
-            "color": "green"
+
         },
         "points": [[6.64, 1.835, 0.0]]
     },
@@ -44,10 +34,7 @@ ROOMS_DATA = [
         "name": "Bathroom 2",
         "mep": {
             "type": "Drainage",
-            "radius": 11,
-            "clearance_left": 5,
-            "clearance_right": 2,
-            "color": "blue"
+
         },
         "points": [[2.73, 10.825, 0.0]]
     },
@@ -56,10 +43,7 @@ ROOMS_DATA = [
         "name": "Mechanical Room",
         "mep": {
             "type": "Water",
-            "radius": 8,
-            "clearance_left": 1,
-            "clearance_right": 1,
-            "color": "orange"
+
         },
         "points": [[3.86, 7.6, 0.0]]
     },
@@ -68,10 +52,7 @@ ROOMS_DATA = [
         "name": "Office",
         "mep": {
             "type": "Gas",
-            "radius": 3,
-            "clearance_left": 1,
-            "clearance_right": 1,
-            "color": "cyan"
+
         },
         "points": [[11.56, 7.0, 0.0]]
     },
@@ -80,10 +61,7 @@ ROOMS_DATA = [
         "name": "Conference Room",
         "mep": {
             "type": "Sprinklers",
-            "radius": 10,
-            "clearance_left": 3,
-            "clearance_right": 3,
-            "color": "red"
+
         },
         "points": [[9.0, 5.0, 0.0]]
     },
@@ -92,10 +70,7 @@ ROOMS_DATA = [
         "name": "Lobby",
         "mep": {
             "type": "Electrical",
-            "radius": 5,
-            "clearance_left": 2,
-            "clearance_right": 2,
-            "color": "yellow"
+
         },
         "points": [[6.0, 0.3, 0.0]]
     },
@@ -104,10 +79,7 @@ ROOMS_DATA = [
         "name": "Server Room",
         "mep": {
             "type": "Sprinklers",
-            "radius": 7,
-            "clearance_left": 2,
-            "clearance_right": 2,
-            "color": "purple"
+
         },
         "points": [[17.0, 3.0, 0.0]]
     },

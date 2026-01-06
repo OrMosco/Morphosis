@@ -112,5 +112,5 @@ def run(target_level, name_filter=None):
             text_dot = rg.TextDot(full_text, point)
             text_geometry.append(text_dot)
     
-    return output_geometry + text_geometry
+    return output_geometry #+ text_geometry
     
