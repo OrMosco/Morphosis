@@ -200,7 +200,11 @@ def run():
         result.extend(pipe_geometry)
         print("\nAdded {} pipe surfaces to Rhino output".format(len(pipe_geometry)))
     
-
+    # === 14. ORGANIZE LINES BY SYSTEM TYPE ===
+    organized = None
+    if clash_detector:
+        organized = clash_detector.get_lines_by_system_type(systems)
+        clash_detector.print_lines_by_system_type(systems)
     
     """"
     # Add debug offset curves (before Z translation)
@@ -218,7 +222,7 @@ def run():
         result.extend(bend_points)
         print("Added {} bend control points for debugging".format(len(bend_points)))
     """
-    return result
+    return result, organized
 
 def _create_copy_at_origin(row1, circles_row1, row2, circles_row2, bbox1_curve, bbox2_curve, original_start):
     """Create a copy of all row geometry translated to start at (0,0,0)."""
@@ -357,7 +361,7 @@ def _run_clash_detection(systems):
         'overlap_threshold': 0.5,
         'safety_margin': 1.0,
         'sample_distance': 5.0,
-        'generate_pipes': True
+        'generate_pipes': False,
     }
     
     clash_results = clash_detector.detect_clashes(systems, config)

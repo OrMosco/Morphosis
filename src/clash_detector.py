@@ -1353,3 +1353,69 @@ def _generate_pipe_visualization(systems):
                 pass
     
     return pipe_surfaces
+
+
+def get_lines_by_system_type(systems):
+    """
+    Organize main and branch lines by system type.
+    
+    Args:
+        systems: List of SystemItem instances
+    
+    Returns:
+        Dict with structure:
+        {
+            'Gas': {
+                'main_lines': [curve, curve, ...],
+                'branch_lines': [curve, curve, ...]
+            },
+            'Water': {
+                'main_lines': [...],
+                'branch_lines': [...]
+            },
+            ...
+        }
+    """
+    organized = {}
+    
+    for system in systems:
+        # Use the full system name to preserve all 9 distinct systems
+        system_type = system.name
+        
+        # Initialize system type if not exists
+        if system_type not in organized:
+            organized[system_type] = {
+                'main_lines': [],
+                'branch_lines': []
+            }
+        
+        # Add main line (just the curve)
+        if system.main_line:
+            organized[system_type]['main_lines'].append(system.main_line)
+        
+        # Add branch lines (just the curves)
+        if hasattr(system, 'branch_lines') and system.branch_lines:
+            for branch in system.branch_lines:
+                if branch:
+                    organized[system_type]['branch_lines'].append(branch)
+    
+    return organized
+
+
+def print_lines_by_system_type(systems):
+    """
+    Print organized list of main and branch lines by system type.
+    
+    Args:
+        systems: List of SystemItem instances
+    """
+    organized = get_lines_by_system_type(systems)
+    
+    print("\n[Lines Organized by System Type]")
+    for system_type in sorted(organized.keys()):
+        data = organized[system_type]
+        print(f"\n{system_type}:")
+        print(f"  Main lines: {len(data['main_lines'])}")
+        print(f"  Branch lines: {len(data['branch_lines'])}")
+    
+    return organized
