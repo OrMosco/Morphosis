@@ -31,12 +31,26 @@ def extract_rooms_by_floor(input_file, floor_name, output_file, x_offset=2.0, y_
         data = json.load(f)
     
     rooms_data = []
+    corridor_center = None
     
     # Process each room
     for room in data.get('rooms', []):
         # Filter by floor level
         if room.get('level') != floor_name:
             continue
+        
+        # Check if this is the corridor - extract its center point
+        room_id = room.get('number', '')
+        if '.CC.A' in room_id:  # Matches L01.CC.A, L02.CC.A, etc.
+            points = room.get('points', [])
+            if points:
+                # Get first point as corridor reference
+                match = re.search(r'\[([\-\d.,\s]+)\]', points[0])
+                if match:
+                    coords_str = match.group(1)
+                    coords = [float(x.strip()) for x in coords_str.split(',')]
+                    corridor_center = [coords[0] + x_offset, coords[1] + y_offset, 0.0]
+                    print(f"Found corridor: {room.get('name')} at {corridor_center}")
         
         # Get systems
         systems = room.get('systems', [])
@@ -84,11 +98,42 @@ def extract_rooms_by_floor(input_file, floor_name, output_file, x_offset=2.0, y_
         
         rooms_data.append(room_entry)
     
+    # Separate priority rooms from others
+    priority_id = "L01.APT.1.A"
+    priority_rooms = [r for r in rooms_data if r['room_id'] == priority_id]
+    other_rooms = [r for r in rooms_data if r['room_id'] != priority_id]
+    
+    # Sort non-priority rooms by distance to corridor
+    if corridor_center and other_rooms:
+        def distance_to_corridor(room):
+            """Calculate minimum distance from room's systems to corridor center"""
+            if not room['systems']:
+                return float('inf')
+            
+            min_dist = float('inf')
+            for sys in room['systems']:
+                point = sys['point']
+                # Calculate 2D distance (ignore Z)
+                dist = ((point[0] - corridor_center[0])**2 + 
+                       (point[1] - corridor_center[1])**2)**0.5
+                min_dist = min(min_dist, dist)
+            
+            return min_dist
+        
+        # Sort other rooms by distance (closest first)
+        other_rooms.sort(key=distance_to_corridor)
+        print(f"\nNon-priority rooms sorted by distance to corridor")
+    
+    # Combine: priority rooms first, then sorted others
+    rooms_data = priority_rooms + other_rooms
+    
     # Write output JSON
     with open(output_file, 'w', encoding='utf-8') as f:
         json.dump(rooms_data, f, ensure_ascii=False, indent=2)
     
     print(f"Extracted {len(rooms_data)} rooms from floor '{floor_name}'")
+    print(f"Priority rooms ('{priority_id}'): {len(priority_rooms)}")
+    print(f"Other rooms: {len(other_rooms)}")
     print(f"Applied offsets: X={x_offset}, Y={y_offset}")
     print(f"Output saved to: {output_file}")
     

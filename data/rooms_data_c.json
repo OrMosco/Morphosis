@@ -6194,49 +6194,6 @@
       }
     },
     {
-      "id": 4781780,
-      "number": "L01.APT.1.A",
-      "name": "‏גזוזטרא 789",
-      "level": "קומה 1",
-      "area_m2": 9.859603621597554,
-      "centroid": [-14.26300682123682, 4.522450831644087, 3.3],
-      "boundary": [
-        [
-          [-16.70683204912003, 4.999920046713607, 3.3],
-          [-16.8316336650168, 3.399885911477944, 3.3],
-          [-10.607112059472744, 3.399885911477924, 3.3],
-          [-10.607112059472742, 4.999920046713824, 3.3],
-          [-11.570233327257473, 4.999920046713827, 3.3],
-          [-11.665624588999524, 4.999920046713827, 3.3],
-          [-16.557898057837942, 4.999920046713607, 3.3],
-          [-16.70683204912003, 4.999920046713607, 3.3]
-        ]
-      ],
-      "params": {
-        "IFC Predefined Type": null,
-        "Export to IFC As": null,
-        "IfcGUID": "0r$J1BxWD159tK7NAvh1Lk",
-        "Design Option": "Main Model",
-        "Comments": null,
-        "Level": "קומה 1",
-        "Occupancy": null,
-        "Department": null,
-        "Base Finish": null,
-        "Ceiling Finish": null,
-        "Wall Finish": null,
-        "Floor Finish": null,
-        "Number": "L01.APT.1.A",
-        "Name": "‏גזוזטרא",
-        "Family Name": null,
-        "Type Name": null,
-        "Occupancy FL": null,
-        "Floor Finish FL": null,
-        "Wall Finish FL": null,
-        "Ceiling Finish FL": null,
-        "Comments FL": null
-      }
-    },
-    {
       "id": 4781783,
       "number": "L01.APT.1.A",
       "name": "‏שטח עיקרי מקורה 790",

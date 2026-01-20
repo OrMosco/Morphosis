@@ -17,11 +17,15 @@ Terminology:
 from __future__ import annotations
 
 import json
+import numpy as np
 from pathlib import Path
 from typing import Any, Dict, List, Set
 
 
 JSON_FILE_PATH = Path(r"C:\Users\Or\Documents\dalus\data\rooms_data_c.json")
+
+# When True, APT.1 will receive all system types regardless of fallback rules
+APT1_GETS_ALL_SYSTEMS = True
 
 
 def load_input(path: Path) -> Dict[str, Any]:
@@ -183,15 +187,23 @@ def resolve_room(
     systems: List[str] = []
     points: List[str] = []
 
-    for rule in rules:
-        chain = rule.get("room") or []
-        if not chain:
-            continue
+    # If APT1_GETS_ALL_SYSTEMS is True and this is APT.1, collect all system types
+    if APT1_GETS_ALL_SYSTEMS and target_room == "APT.1":
+        all_systems = set()
+        for rule in rules:
+            all_systems.update(rule.get("systems") or [])
+        systems = sorted(all_systems)
+    else:
+        # Normal fallback logic
+        for rule in rules:
+            chain = rule.get("room") or []
+            if not chain:
+                continue
 
-        effective = next((r for r in chain if r in available_rooms), None)
-        if effective == target_room:
-            systems.extend(rule.get("systems") or [])
-            points.extend(rule.get("points") or [])
+            effective = next((r for r in chain if r in available_rooms), None)
+            if effective == target_room:
+                systems.extend(rule.get("systems") or [])
+                points.extend(rule.get("points") or [])
 
     return {
         "systems": sorted(set(systems)),
@@ -216,6 +228,56 @@ def room_key_from_number(number: str) -> str:
     return ".".join(parts[1:3]) if len(parts) >= 3 else ""
 
 
+def calculate_obb_center(polygon: List[List[float]]) -> List[float]:
+    """
+    Calculate the center of the Oriented Bounding Box (OBB) for a polygon.
+    Uses PCA to find the principal axes and minimum-area bounding box.
+    
+    Args:
+        polygon: List of [x, y, z] coordinates.
+    
+    Returns:
+        [x, y, z] coordinates of the OBB center.
+    """
+    if not polygon or len(polygon) < 3:
+        return [0.0, 0.0, 0.0]
+    
+    # Extract 2D points (x, y) for OBB calculation
+    points_2d = np.array([[p[0], p[1]] for p in polygon])
+    
+    # Calculate centroid
+    centroid_2d = np.mean(points_2d, axis=0)
+    
+    # Center the points
+    centered_points = points_2d - centroid_2d
+    
+    # Perform PCA to find principal axes
+    cov_matrix = np.cov(centered_points.T)
+    eigenvalues, eigenvectors = np.linalg.eig(cov_matrix)
+    
+    # Sort by eigenvalues (largest first)
+    idx = eigenvalues.argsort()[::-1]
+    eigenvectors = eigenvectors[:, idx]
+    
+    # Rotate points to align with principal axes
+    rotated_points = centered_points @ eigenvectors
+    
+    # Find min/max along each principal axis
+    min_vals = np.min(rotated_points, axis=0)
+    max_vals = np.max(rotated_points, axis=0)
+    
+    # Calculate center in rotated space
+    center_rotated = (min_vals + max_vals) / 2
+    
+    # Rotate back to original space
+    center_original = (eigenvectors @ center_rotated) + centroid_2d
+    
+    # Use average Z coordinate from original polygon
+    avg_z = np.mean([p[2] for p in polygon])
+    
+    return [float(center_original[0]), float(center_original[1]), float(avg_z)]
+
+
 def create_json() -> Dict[str, Any]:
     """
     Entry point.
@@ -234,6 +296,16 @@ def create_json() -> Dict[str, Any]:
     for floor_data in floors_index.values():
         available_rooms = floor_data["available_rooms"]
         for room in floor_data["rooms_raw"]:
+            # Calculate and replace centroid with OBB center
+            boundary = room.get("boundary")
+            if boundary and len(boundary) > 0:
+                # boundary is a list of polygon rings, take the first (outer) ring
+                polygon = boundary[0]
+                old_centroid = room.get("centroid", [])
+                obb_center = calculate_obb_center(polygon)
+                room["centroid"] = obb_center
+                print(f"Room {room.get('number')}: Replaced centroid {old_centroid} with OBB center {obb_center}")
+            
             key = room_key_from_number(room.get("number", ""))
             if not key:
                 continue
@@ -246,9 +318,9 @@ def create_json() -> Dict[str, Any]:
             if systems and centroid:
                 labeled_points = []
                 for i, system in enumerate(systems):
-                    # Calculate offset: Y increases by 20 for each additional point
+                    # Calculate offset: Y increases by 0.2 for each additional point
                     offset_y = i * 0.2
-                    offset_x = i * 0.1
+                    offset_x = i * 0.0
                     point_coords = [centroid[0] + offset_x, centroid[1] + offset_y, centroid[2]]
                     labeled_point = f"{system}: {point_coords}"
                     labeled_points.append(labeled_point)
@@ -260,14 +332,22 @@ def create_json() -> Dict[str, Any]:
             
             room.update(resolved)
 
+    # Write to rooms_systems.json
+    output_path = JSON_FILE_PATH.parent / "rooms_systems.json"
+    with output_path.open("w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=2)
+    
+    print(f"✅ Created {output_path}")
+    print(f"   Processed {len(rooms_raw)} rooms")
+    
     return data
 
 def main():
     data = create_json()
-    # For demonstration purposes, we print the first room's data
-    if data and "rooms" in data and len(data["rooms"]) > 0:
+    # For demonstration purposes, we print the 5th room's data
+    if data and "rooms" in data and len(data["rooms"]) > 4:
+        print("\n📋 Sample room (5th):")
         print(json.dumps(data["rooms"][4], indent=2))
 
 if __name__ == "__main__":
     main()
-
