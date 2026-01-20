@@ -361,7 +361,7 @@ def _run_clash_detection(systems):
         'overlap_threshold': 0.5,
         'safety_margin': 1.0,
         'sample_distance': 5.0,
-        'generate_pipes': False,
+        'generate_pipes': True,
     }
     
     clash_results = clash_detector.detect_clashes(systems, config)
