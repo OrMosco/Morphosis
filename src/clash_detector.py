@@ -1292,25 +1292,44 @@ def _apply_bend_to_system(segment, new_points, systems):
     """
     Replace geometry in SystemItem with new bent polyline.
     
+    Preserves the Z values from the bend calculation.
+    
     Args:
         segment: PipeSegment with owner_ref
-        new_points: List of Point3d for new polyline
+        new_points: List of Point3d for new polyline (with correct Z values)
         systems: List of SystemItem instances
     """
     sys_idx, branch_idx = segment.owner_ref
     system = systems[sys_idx]
     
-    # Create new NurbsCurve from points
+    # Create new NurbsCurve from points - PRESERVE Z VALUES
     if len(new_points) >= 2:
         new_polyline = rg.Polyline(new_points)
         new_curve = new_polyline.ToNurbsCurve()
         
+        # Verify Z values are preserved
+        print("\n[Apply Bend] Segment {}({}) #{}".format(segment.system_name, segment.role, segment.segment_id))
+        print("  Original first point Z: {:.2f}".format(segment.polyline_points[0].Z))
+        print("  New first point Z: {:.2f}".format(new_points[0].Z))
+        print("  Original last point Z: {:.2f}".format(segment.polyline_points[-1].Z))
+        print("  New last point Z: {:.2f}".format(new_points[-1].Z))
+        
         # Replace appropriate geometry
         if segment.role == "main":
             system.main_line = new_curve
+            print("  Updated main_line")
         elif segment.role == "branch" and branch_idx is not None:
             if 0 <= branch_idx < len(system.branch_lines):
+                old_curve = system.branch_lines[branch_idx]
+                if old_curve:
+                    print("  Old branch curve start Z: {:.2f}".format(old_curve.PointAtStart.Z))
+                    print("  Old branch curve end Z: {:.2f}".format(old_curve.PointAtEnd.Z))
+                
                 system.branch_lines[branch_idx] = new_curve
+                
+                print("  Updated branch_lines[{}]".format(branch_idx))
+                print("  New branch curve start Z: {:.2f}".format(new_curve.PointAtStart.Z))
+                print("  New branch curve end Z: {:.2f}".format(new_curve.PointAtEnd.Z))
         
         # Update segment's internal points for potential re-detection
         segment.polyline_points = new_points

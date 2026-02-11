@@ -130,6 +130,9 @@ def run():
     # === 6. CREATE CORRIDOR PATHS FOR ROW 1 ===
     debug_offset_curves = _create_corridor_paths(row1_systems, start_point)
     
+    # Calculate max diameter in row 1 for row 2 Z calculation
+    max_row1_diameter = max([s.radius * 2 for s in row1_systems]) if row1_systems else 0
+    
     # Store Z-translated curves before bending
     z_translated_curves = [s.main_line.DuplicateCurve() for s in row1_systems if s.main_line]
     
@@ -147,12 +150,22 @@ def run():
             dropped_systems, start2, []
         )
         bbox2, bbox2_curve = geometry_builder.bounding_box_as_polyline(row2)
+        
+        # === 7b. CREATE CORRIDOR PATHS FOR ROW 2 ===
+        _create_corridor_paths_row2(row2_systems, start_point, start2, 
+                                     max_row1_diameter, row_clearance)
     
     # === 8. CREATE DIMENSIONS ===
     dimensions = dimension_builder.create_dimension_bars(bbox1, bbox2, row_clearance)
     
-    # === 9. CREATE BRANCH LINES ===
-    branch_lines = branch_builder.create_branch_lines(systems, rooms_centers, room_info)
+    # === 9. CREATE BRANCH LINES (SEPARATELY FOR EACH ROW) ===
+    print("\n=== Creating Branch Lines for Row 1 ===")
+    branch_lines_row1 = branch_builder.create_branch_lines(row1_systems, rooms_centers, room_info)
+    
+    print("\n=== Creating Branch Lines for Row 2 ===")
+    branch_lines_row2 = branch_builder.create_branch_lines(row2_systems, rooms_centers, room_info)
+    
+    branch_lines = branch_lines_row1 + branch_lines_row2
     
     # === 10. RUN CLASH DETECTION ===
     clash_results = _run_clash_detection(systems)
@@ -349,6 +362,77 @@ def _create_corridor_paths(systems, start_point):
             system.main_line = curve
     
     return debug_offset_curves
+
+
+def _create_corridor_paths_row2(systems, row1_start_point, row2_start_point, 
+                                 max_row1_diameter, row_clearance):
+    """Generate corridor paths for row 2 systems.
+    
+    Row 2 curves use the same base corridor as row 1, offset horizontally,
+    and positioned at: Z = -(max_row1_diameter + row_clearance + system.radius)
+    
+    Args:
+        systems: List of row 2 SystemItem objects
+        row1_start_point: Starting point of row 1 (for Y reference)
+        row2_start_point: Starting point of row 2 (for X positions)
+        max_row1_diameter: Maximum diameter in row 1
+        row_clearance: Vertical clearance between rows
+    """
+    if not corridor_path or not systems:
+        return
+    
+    base_corridor = corridor_path.example_curve()
+    if not base_corridor:
+        return
+    
+    # Calculate offset distances and create curves
+    offset_distances = []
+    x = row2_start_point.X
+    row2_first_mid_x = None
+    
+    for i, system in enumerate(systems):
+        width, _ = system.get_size()
+        mid_x = x + width / 2
+        
+        # Calculate Z depth for this system
+        z_depth = -(max_row1_diameter + row_clearance + system.radius)
+        
+        if i == 0:
+            # First row 2 system - copy corridor to its position
+            target_pt = rg.Point3d(mid_x, row1_start_point.Y, z_depth)
+            corridor_curve = corridor_path.copy_curve_to_point(base_corridor, target_pt)
+            system.main_line = corridor_curve
+            row2_first_mid_x = mid_x
+        else:
+            # Calculate offset distance from first row 2 system
+            offset_dist = mid_x - row2_first_mid_x
+            offset_distances.append(offset_dist)
+        
+        x += width
+    
+    # Create offset curves for remaining row 2 systems
+    if offset_distances and systems[0].main_line:
+        offset_curves = corridor_path.create_offset_curves(systems[0].main_line, offset_distances)
+        
+        # Adjust Z depth for each offset curve based on its system's radius
+        for i, curve in enumerate(offset_curves):
+            system = systems[i + 1]
+            z_depth = -(max_row1_diameter + row_clearance + system.radius)
+            
+            # Calculate Z difference from first row 2 system
+            first_z = -(max_row1_diameter + row_clearance + systems[0].radius)
+            z_diff = z_depth - first_z
+            
+            if abs(z_diff) > 0.001:
+                curve.Translate(rg.Vector3d(0, 0, z_diff))
+            
+            system.main_line = curve
+    
+    print("\nRow 2: Created corridor paths for {} systems".format(len(systems)))
+    print("  Z depth range: {:.2f} to {:.2f}".format(
+        -(max_row1_diameter + row_clearance + max([s.radius for s in systems])),
+        -(max_row1_diameter + row_clearance + min([s.radius for s in systems]))
+    ))
 
 
 def _run_clash_detection(systems):

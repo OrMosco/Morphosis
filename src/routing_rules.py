@@ -25,7 +25,7 @@ from typing import Any, Dict, List, Set
 JSON_FILE_PATH = Path(r"C:\Users\Or\Documents\dalus\data\rooms_data_c.json")
 
 # When True, APT.1 will receive all system types regardless of fallback rules
-APT1_GETS_ALL_SYSTEMS = True
+APT1_GETS_ALL_SYSTEMS = False
 
 
 def load_input(path: Path) -> Dict[str, Any]:
@@ -320,7 +320,7 @@ def create_json() -> Dict[str, Any]:
                 for i, system in enumerate(systems):
                     # Calculate offset: Y increases by 0.2 for each additional point
                     offset_y = i * 0.2
-                    offset_x = i * 0.0
+                    offset_x = i * 0.1
                     point_coords = [centroid[0] + offset_x, centroid[1] + offset_y, centroid[2]]
                     labeled_point = f"{system}: {point_coords}"
                     labeled_points.append(labeled_point)
