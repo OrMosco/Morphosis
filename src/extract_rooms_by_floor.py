@@ -149,7 +149,7 @@ if __name__ == "__main__":
     output_file = os.path.join(project_root, 'data', 'rooms_data_floor.json')
     
     # Change this to the floor you want to extract
-    floor_name = "קומה 6"
+    floor_name = "קומה 3"
     
     # Offset parameters - change these values to shift all points
     x_offset = -0.2

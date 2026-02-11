@@ -7,15 +7,15 @@ from System.Drawing import Color
 MEP_SYSTEMS_DATA = {
     "Vent Bath": {
         "radius": 0.1, 
-        "clearance_left": 0.15, 
-        "clearance_right": 0.15, 
+        "clearance_left": 0.10, 
+        "clearance_right": 0.10, 
         "color": Color.Blue,
         "priority": 10  # Lower = higher priority (largest vent)
     },
     "Vent Kitchens": {
         "radius": 0.1, 
-        "clearance_left": 0.15, 
-        "clearance_right": 0.15, 
+        "clearance_left": 0.10, 
+        "clearance_right": 0.10, 
         "color": Color.Magenta,
         "priority": 20
     },

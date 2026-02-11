@@ -48,6 +48,12 @@ try:
 except ImportError:
     branch_builder = None
 
+try:
+    import systems_json
+    importlib.reload(systems_json)
+except ImportError:
+    systems_json = None
+
 
 class SystemItem:
     """
@@ -218,6 +224,14 @@ def run():
     if clash_detector:
         organized = clash_detector.get_lines_by_system_type(systems)
         clash_detector.print_lines_by_system_type(systems)
+    
+    # === 15. EXPORT SYSTEMS TO JSON ===
+    if systems_json:
+        import os
+        script_dir = os.path.dirname(os.path.abspath(__file__))
+        project_root = os.path.dirname(script_dir)
+        output_file = os.path.join(project_root, 'data', 'systems_output.json')
+        systems_json.export_systems_to_json(systems, output_file)
     
     """"
     # Add debug offset curves (before Z translation)
