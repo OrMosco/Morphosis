@@ -24,14 +24,14 @@ MEP_SYSTEMS_DATA = {
         "clearance_left": 0.05, 
         "clearance_right": 0.05, 
         "color": Color.Yellow,
-        "priority": 30
+        "priority": 10
     },
     "Drainage": {
         "radius": 0.06, 
         "clearance_left": 0.02, 
         "clearance_right": 0.01, 
         "color": Color.Green,
-        "priority": 40
+        "priority": 10
     },
     "Water": {
         "radius": 0.04, 
@@ -52,7 +52,7 @@ MEP_SYSTEMS_DATA = {
         "clearance_left": 0.01, 
         "clearance_right": 0.01, 
         "color": Color.Orange,
-        "priority": 10  # High priority (fire safety)
+        "priority": 70  # High priority (fire safety)
     },
     "Electrical": {
         "radius": 0.1, 

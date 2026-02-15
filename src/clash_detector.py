@@ -850,7 +850,7 @@ def _apply_bend_decision_logic(clusters, config):
         
         # Rule 3: Max overlap exceeds threshold
         if cluster.max_overlap > overlap_threshold:
-            reasons.append(f"Excessive overlap ({cluster.max_overlap:.2f}mm > {overflow_threshold:.2f}mm)")
+            reasons.append(f"Excessive overlap ({cluster.max_overlap:.2f}mm > {overlap_threshold:.2f}mm)")
         
         # Make decision
         if len(reasons) > 0:
@@ -936,79 +936,101 @@ def _generate_bend_geometry(bending_clusters, systems, config):
 def _create_bend_for_cluster(cluster, config):
     """
     Create bend geometry for a single cluster.
-    
+
     Preserves ALL original polyline vertices and inserts bend geometry at the correct location.
     The bend ONLY ADDS vertices - original vertices are never removed.
-    
+
     Intermediate vertices between entry and exit are lowered to Z_down to pass under clashes.
-    
+
     Follows Phase 5 specification:
     1. Entry point: R_self * 3 before first clash (OR at branch start if distance < 30cm)
     2. Drop depth: (R_max_other * 2) + R_self (full diameter clearance)
     3. Horizontal pass under cluster (following original path geometry)
     4. Exit point: R_self * 3 after last clash (OR at branch end if distance < 30cm)
     5. Rise back to original elevation
-    
+
     Args:
         cluster: ClashCluster object
         config: Configuration dict
-    
+
     Returns:
         Dict with 'success': bool, 'new_points': List[Point3d], 'error': str
     """
     segment = cluster.segment
     points = segment.polyline_points
     R_self = segment.radius
-    
+
     if len(points) < 2:
         return {'success': False, 'error': 'Segment too short'}
-    
+
     # Get branch starting point and end point
     branch_start = points[0]
     branch_end = points[-1]
     original_z = branch_start.Z
-    
+
     # Constants
     ENTRY_OFFSET = R_self * 3
     EXIT_OFFSET = R_self * 3
     DISTANCE_THRESHOLD = 1.0  # 30cm in mm
-    
+
     # Step 1: Find first and last clash points
     first_clash = cluster.clashes[0]
     last_clash = cluster.clashes[-1]
-    
+
     first_clash_point = first_clash.point_a
     last_clash_point = last_clash.point_a
-    
-    # Find segment direction at first clash
+
+    # Find segment direction at first clash (for entry offset)
     first_clash_segment_idx = _find_segment_index_for_point(first_clash_point, points)
     if first_clash_segment_idx >= 0 and first_clash_segment_idx < len(points) - 1:
         local_start = points[first_clash_segment_idx]
         local_end = points[first_clash_segment_idx + 1]
-        direction = rg.Vector3d(
+        entry_direction = rg.Vector3d(
             local_end.X - local_start.X,
             local_end.Y - local_start.Y,
             0
         )
     else:
-        direction = rg.Vector3d(
+        entry_direction = rg.Vector3d(
             points[-1].X - points[0].X,
             points[-1].Y - points[0].Y,
             0
         )
-    
-    if direction.Length < 0.001:
-        return {'success': False, 'error': 'Cannot determine segment direction'}
-    
-    direction.Unitize()
-    
+
+    if entry_direction.Length < 0.001:
+        return {'success': False, 'error': 'Cannot determine entry segment direction'}
+
+    entry_direction.Unitize()
+
+    # Find segment direction at last clash (for exit offset)
+    last_clash_segment_idx = _find_segment_index_for_point(last_clash_point, points)
+    if last_clash_segment_idx >= 0 and last_clash_segment_idx < len(points) - 1:
+        local_start = points[last_clash_segment_idx]
+        local_end = points[last_clash_segment_idx + 1]
+        exit_direction = rg.Vector3d(
+            local_end.X - local_start.X,
+            local_end.Y - local_start.Y,
+            0
+        )
+    else:
+        exit_direction = rg.Vector3d(
+            points[-1].X - points[0].X,
+            points[-1].Y - points[0].Y,
+            0
+        )
+
+    if exit_direction.Length < 0.001:
+        return {'success': False, 'error': 'Cannot determine exit segment direction'}
+
+    exit_direction.Unitize()
+
     # Measure horizontal distances
-    horizontal_distance_to_first = ((first_clash_point.X - branch_start.X)**2 + 
+    horizontal_distance_to_first = ((first_clash_point.X - branch_start.X)**2 +
                                     (first_clash_point.Y - branch_start.Y)**2)**0.5
-    
-    horizontal_distance_to_end = ((branch_end.X - last_clash_point.X)**2 + 
+
+    horizontal_distance_to_end = ((branch_end.X - last_clash_point.X)**2 +
                                   (branch_end.Y - last_clash_point.Y)**2)**0.5
-    
+
     print(f"\n[Bend Measurement] Segment {segment.system_name}({segment.role}) #{segment.segment_id}:")
     print(f"  Original polyline: {len(points)} vertices")
     print(f"  Branch start: ({branch_start.X:.1f}, {branch_start.Y:.1f}, {branch_start.Z:.1f})")
@@ -1017,18 +1039,19 @@ def _create_bend_for_cluster(cluster, config):
     print(f"  Branch end:   ({branch_end.X:.1f}, {branch_end.Y:.1f}, {branch_end.Z:.1f})")
     print(f"  Distance start -> first clash: {horizontal_distance_to_first:.2f}mm")
     print(f"  Distance last clash -> end:    {horizontal_distance_to_end:.2f}mm")
-    print(f"  Local direction: ({direction.X:.3f}, {direction.Y:.3f}, {direction.Z:.3f})")
-    
+    print(f"  Entry direction: ({entry_direction.X:.3f}, {entry_direction.Y:.3f}, {entry_direction.Z:.3f})")
+    print(f"  Exit direction:  ({exit_direction.X:.3f}, {exit_direction.Y:.3f}, {exit_direction.Z:.3f})")
+
     # Step 2: Compute drop depth
     R_max_other = 0.0
     for clash in cluster.clashes:
         R_max_other = max(R_max_other, clash.segment_b.radius)
-    
+
     DROP_DEPTH = R_max_other * 2.0 + R_self
     Z_down = original_z - DROP_DEPTH
-    
+
     print(f"  Drop depth: {DROP_DEPTH:.2f}mm, Z_down: {Z_down:.2f}")
-    
+
     # Step 3: Determine entry and exit points and their insertion indices
     if horizontal_distance_to_first < DISTANCE_THRESHOLD:
         # Bend starts at first vertex
@@ -1038,13 +1061,13 @@ def _create_bend_for_cluster(cluster, config):
     else:
         # Bend starts before first clash - find insertion point
         P_entry = rg.Point3d(
-            first_clash_point.X - direction.X * ENTRY_OFFSET,
-            first_clash_point.Y - direction.Y * ENTRY_OFFSET,
+            first_clash_point.X - entry_direction.X * ENTRY_OFFSET,
+            first_clash_point.Y - entry_direction.Y * ENTRY_OFFSET,
             original_z
         )
         entry_insert_index = _find_insertion_index(P_entry, points)
         print(f"  Decision: Drop before clash (insert at index {entry_insert_index})")
-    
+
     if horizontal_distance_to_end < DISTANCE_THRESHOLD:
         # Bend ends at last vertex
         exit_insert_index = len(points) - 1
@@ -1052,63 +1075,63 @@ def _create_bend_for_cluster(cluster, config):
         print(f"  Decision: Rise at branch end (index {exit_insert_index})")
     else:
         # Bend ends after last clash - find insertion point
-        exit_x = last_clash_point.X + direction.X * EXIT_OFFSET
-        exit_y = last_clash_point.Y + direction.Y * EXIT_OFFSET
+        exit_x = last_clash_point.X + exit_direction.X * EXIT_OFFSET
+        exit_y = last_clash_point.Y + exit_direction.Y * EXIT_OFFSET
         P_exit = rg.Point3d(exit_x, exit_y, original_z)
         exit_insert_index = _find_insertion_index(P_exit, points)
         print(f"  Decision: Rise after clash (insert at index {exit_insert_index})")
-    
+
     # Step 4: Build new polyline - PRESERVE ALL ORIGINAL VERTICES
     new_points = []
-    
+
     print(f"\n  [Building new polyline]")
-    
+
     # Phase 1: Add all original vertices BEFORE entry point
     for i in range(entry_insert_index + 1):
         new_points.append(points[i])
         print(f"    Added original vertex [{i}]: ({points[i].X:.1f}, {points[i].Y:.1f}, {points[i].Z:.1f})")
-    
+
     # Phase 2: Add ENTRY point (if not already at a vertex)
     if P_entry.DistanceTo(points[entry_insert_index]) > 0.1:
         new_points.append(P_entry)
         print(f"    Added ENTRY point: ({P_entry.X:.1f}, {P_entry.Y:.1f}, {P_entry.Z:.1f})")
-    
+
     # Phase 3: Add DOWN point (vertical drop)
     P_down = rg.Point3d(P_entry.X, P_entry.Y, Z_down)
     new_points.append(P_down)
     print(f"    Added DOWN point: ({P_down.X:.1f}, {P_down.Y:.1f}, {P_down.Z:.1f})")
-    
+
     # Phase 4: Add ALL intermediate vertices at LOWERED Z
     # These vertices are in the clash zone and need to pass under
     for i in range(entry_insert_index + 1, exit_insert_index):
         pt_lowered = rg.Point3d(points[i].X, points[i].Y, Z_down)
         new_points.append(pt_lowered)
         print(f"    Added lowered vertex [{i}]: ({pt_lowered.X:.1f}, {pt_lowered.Y:.1f}, {pt_lowered.Z:.1f}) [original Z: {points[i].Z:.1f}]")
-    
+
     # Phase 5: Add UNDER point (horizontal end point at Z_down, before rise)
     P_under = rg.Point3d(P_exit.X, P_exit.Y, Z_down)
     new_points.append(P_under)
     print(f"    Added UNDER point: ({P_under.X:.1f}, {P_under.Y:.1f}, {P_under.Z:.1f})")
-    
+
     # Phase 6: Add UP point (vertical rise)
     new_points.append(P_exit)
     print(f"    Added UP point: ({P_exit.X:.1f}, {P_exit.Y:.1f}, {P_exit.Z:.1f})")
-    
+
     # Phase 7: Add all remaining original vertices AFTER exit point
     for i in range(exit_insert_index + 1, len(points)):
         new_points.append(points[i])
         print(f"    Added original vertex [{i}]: ({points[i].X:.1f}, {points[i].Y:.1f}, {points[i].Z:.1f})")
-    
+
     # Remove consecutive duplicates
     cleaned_points = [new_points[0]]
     for i in range(1, len(new_points)):
         if new_points[i].DistanceTo(cleaned_points[-1]) > 0.1:
             cleaned_points.append(new_points[i])
-    
+
     # Validation
     if len(cleaned_points) < 2:
         return {'success': False, 'error': 'Invalid polyline after bend insertion'}
-    
+
     print(f"\n  [Summary]")
     print(f"    Original polyline: {len(points)} vertices")
     print(f"    New polyline: {len(cleaned_points)} vertices")
@@ -1116,7 +1139,7 @@ def _create_bend_for_cluster(cluster, config):
     print(f"    Vertices before entry: {entry_insert_index + 1}")
     print(f"    Vertices lowered (clash zone): {max(0, exit_insert_index - entry_insert_index - 1)}")
     print(f"    Vertices after exit: {len(points) - exit_insert_index - 1}")
-    
+
     # Debug: Show combined vertex list
     print(f"\n  [Combined Vertex List - Old vs New]")
     print(f"    OLD VERTICES:")
@@ -1125,7 +1148,7 @@ def _create_bend_for_cluster(cluster, config):
     print(f"    NEW VERTICES:")
     for i, pt in enumerate(cleaned_points):
         print(f"      [{i}] ({pt.X:.1f}, {pt.Y:.1f}, {pt.Z:.1f})")
-    
+
     return {
         'success': True,
         'new_points': cleaned_points,

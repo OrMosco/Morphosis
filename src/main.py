@@ -109,7 +109,7 @@ def run():
     rooms_centers, room_info = _load_rooms()
     
     # === 3. CONFIGURATION ===
-    drop_indices = [0,4,5,7]  # Systems to move to row 2
+    drop_indices = [2,4,5,8]  # Systems to move to row 2
     row_clearance = 0.2  # Vertical spacing between rows
     
     # Get start point from JSON corridor path
