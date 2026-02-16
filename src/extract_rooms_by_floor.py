@@ -125,7 +125,7 @@ def extract_rooms_by_floor(input_file, floor_name, output_file, x_offset=2.0, y_
         
         # Sort other rooms by distance (closest first)
         other_rooms.sort(key=distance_to_corridor)
-        logger.debug(f"\nNon-priority rooms sorted by distance to corridor")
+        logger.debug(f"Non-priority rooms sorted by distance to corridor")
     
     # Combine: priority rooms first, then sorted others
     rooms_data = priority_rooms + other_rooms
@@ -162,11 +162,11 @@ if __name__ == "__main__":
     rooms_data = extract_rooms_by_floor(input_file, floor_name, output_file, x_offset, y_offset)
     
     # Print summary
-    logger.info("\nSummary:")
+    logger.info("Summary:")
     logger.info(f"Total rooms extracted: {len(rooms_data)}")
     
     # Show sample of first few rooms
-    logger.info("\nFirst 3 rooms:")
+    logger.info("First 3 rooms:")
     for room in rooms_data[:3]:
         logger.info(f"  - {room['name']} ({room['room_id']})")
         logger.info(f"    Systems: {len(room['systems'])} system(s)")

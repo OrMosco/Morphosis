@@ -312,9 +312,9 @@ def export_systems_to_json(systems, output_file):
         with open(output_file, 'w', encoding='utf-8') as f:
             json.dump(output, f, ensure_ascii=False, indent=2)
         
-        logger.info("\n=== SYSTEMS EXPORTED TO JSON ===")
+        logger.info("=== SYSTEMS EXPORTED TO JSON ===")
         logger.info("Output file: {}".format(output_file))
-        logger.info("\nStatistics:")
+        logger.info("Statistics:")
         logger.info("  Total systems: {}".format(stats['total_systems']))
         logger.info("  Systems with main lines: {}".format(stats['systems_with_main']))
         logger.info("  Systems with branches: {}".format(stats['systems_with_branches']))

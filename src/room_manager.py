@@ -65,15 +65,15 @@ def run(target_level, name_filter=None):
     filtered_rooms.sort(key=lambda r: r.get('number', ''))
     
     # הדפסת ה-JSON של החדרים המסוננים
-    logger.info("\n=== Filtered Rooms JSON ===")
-    logger.info(json.dumps(filtered_rooms, indent=2, ensure_ascii=False))
+    logger.info("=== Filtered Rooms JSON ===")
+    logger.debug(json.dumps(filtered_rooms, indent=2, ensure_ascii=False))
     
     # הדפסת רשימה לפי number
-    logger.info("\n=== Rooms By Number ===")
+    logger.info("=== Rooms By Number ===")
     for room in filtered_rooms:
         room_number = room.get('number', 'N/A')
         room_name = room.get('name', 'N/A')
-        logger.info(f"\nNumber: {room_number}")
+        logger.info(f"Number: {room_number}")
         logger.info(f"  Name: {room_name}")
         systems = room.get('systems', [])
         if systems:

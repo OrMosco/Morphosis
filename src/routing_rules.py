@@ -349,8 +349,8 @@ def main():
     data = create_json()
     # For demonstration purposes, we print the 5th room's data
     if data and "rooms" in data and len(data["rooms"]) > 4:
-        logger.info("\n📋 Sample room (5th):")
-        logger.info(json.dumps(data["rooms"][4], indent=2))
+        logger.info("📋 Sample room (5th):")
+        logger.debug(json.dumps(data["rooms"][4], indent=2))
 
 if __name__ == "__main__":
     main()
