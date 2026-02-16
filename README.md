@@ -17,6 +17,7 @@ Automated MEP (Mechanical, Electrical, Plumbing) system layout and clash detecti
   - `row_builder.py` - Row layout generation
   - `system_definitions.py` - System configuration
   - `bbox_utils.py` - Bounding box utilities
+  - `logging_config.py` - Centralized logging configuration
 - `gh_python_dev/` - Grasshopper integration
   - `gh_loader.py` - Loader script for Grasshopper
 - `remote.gh` - Grasshopper definition file
@@ -26,6 +27,27 @@ Automated MEP (Mechanical, Electrical, Plumbing) system layout and clash detecti
 2. Update the path in `gh_python_dev/gh_loader.py` to match your local directory
 3. Open `remote.gh` in Grasshopper
 4. Run the Python component to execute the clash detection
+
+## Logging
+
+The project uses Python's built-in `logging` module for debug and status output. To configure logging:
+
+```python
+import logging_config
+
+# Set logging level (default is INFO)
+logging_config.configure_logging(level=logging.INFO)
+
+# Or use convenience functions
+logging_config.set_debug_mode()   # Enable verbose debug output
+logging_config.set_quiet_mode()   # Show only warnings and errors
+```
+
+Available logging levels:
+- `logging.DEBUG` - Verbose output including all geometry details
+- `logging.INFO` - Standard output with progress and summary information
+- `logging.WARNING` - Only warnings and errors
+- `logging.ERROR` - Only errors
 
 ## Requirements
 - Python 3.x
