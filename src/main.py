@@ -468,11 +468,11 @@ def _run_clash_detection(systems):
     
     clash_results = clash_detector.detect_clashes(systems, config)
     
-    # Print debug info
+    # Log clash detection results
     if clash_results:
-        logger.info("CLASH DETECTION RESULTS")
-        logger.debug("Total clashes: {}".format(clash_results['debug_data']['clashes_detected']))
+        logger.info("=== CLASH DETECTION RESULTS ===")
+        logger.info("Total clashes: {}".format(clash_results['debug_data']['clashes_detected']))
         if 'bends_applied' in clash_results['debug_data']:
-            logger.debug("Bends applied: {}".format(clash_results['debug_data']['bends_applied']))
+            logger.info("Bends applied: {}".format(clash_results['debug_data']['bends_applied']))
     
     return clash_results

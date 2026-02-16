@@ -24,7 +24,7 @@ def create_branch_lines(systems, rooms_centers, room_info):
     """
     branch_lines = []
     
-    logger.debug("=== BRANCH LINE CREATION DEBUG ===")
+    logger.info("Branch Line Creation")
     
     for i, room_points in enumerate(rooms_centers):
         if i >= len(room_info):
