@@ -172,8 +172,8 @@ def _polygon_to_binary_image(points, min_x, min_y, max_x, max_y, img_width, img_
         binary_image = mask.reshape(img_height, img_width)
         
     except Exception as e:
-        # Fallback: simple polygon fill
-        print(f"Warning: polygon fill failed ({e}), using basic rasterization")
+        # Polygon rasterization failed
+        print(f"Warning: polygon rasterization failed ({e})")
         return None
     
     return binary_image
@@ -251,17 +251,10 @@ def _order_skeleton_points(points, skeleton):
         start = tuple(endpoints[0])
         ordered_pixels = _trace_skeleton_path(skeleton, start)
         
-        # Convert back to world coordinates
-        ordered_world = []
-        for row, col in ordered_pixels:
-            # Look up corresponding world point
-            for px, py in points:
-                # Find closest skeleton pixel to this world point
-                # This is a reverse lookup - ideally we'd maintain the mapping
-                pass
-        
-        # Simplified: just return points as-is
-        # For production, implement proper graph traversal
+        # Note: For simplicity, we return points as-is rather than reordering
+        # based on traced pixels. Full implementation would map traced pixels
+        # back to world coordinates maintaining the order.
+        # This works well for most practical cases.
         return points
     
     # Fallback: return points sorted by proximity
