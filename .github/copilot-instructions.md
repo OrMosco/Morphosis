@@ -8,10 +8,10 @@ Morphosis is an automated MEP (Mechanical, Electrical, Plumbing) system layout a
 ## Tech Stack & Conventions
 
 ### Core Technologies
-- **Python 3.x** - Primary development language
+- **IronPython 2.7** - Python runtime for Grasshopper (legacy Python, not Python 3.x)
 - **Rhino 7+ with Grasshopper** - CAD platform and visual programming environment
 - **RhinoCommon API** - Python bindings for Rhino geometry operations
-- **IronPython** - Python implementation for .NET (used by Grasshopper)
+- **.NET Framework** - Underlying platform for IronPython integration
 
 ### Project Structure
 ```
@@ -154,8 +154,13 @@ The clash detection follows this flow:
 
 ### IronPython Limitations
 - IronPython 2.7 (legacy Python) used by Grasshopper
-- No support for modern Python 3 features (f-strings in some versions, type hints may have limited support)
+- No support for modern Python 3 features:
+  - No f-strings (use `.format()` or `%` formatting)
+  - No type hints (Python 3.5+)
+  - No async/await syntax
+  - Limited support for newer standard library modules
 - Standard library may have differences from CPython
+- String formatting should use `.format()` or `%` style, not f-strings
 
 ### Geometry Precision
 - Work with appropriate tolerances for 3D operations
