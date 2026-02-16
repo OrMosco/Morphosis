@@ -215,11 +215,11 @@ def export_systems_to_json(systems, output_file):
         Dictionary with export statistics
     """
     if not systems:
-        logger.warning("No systems to export")
+        logger.info("No systems to export")
         return None
     
     if not system_definitions or not hasattr(system_definitions, 'MEP_SYSTEMS_DATA'):
-        logger.warning("ERROR: system_definitions not available")
+        logger.error("system_definitions not available")
         return None
     
     # Build output dictionary maintaining system order from MEP_SYSTEMS_DATA
@@ -328,7 +328,7 @@ def export_systems_to_json(systems, output_file):
         return stats
     
     except Exception as e:
-        logger.warning("ERROR: Failed to write JSON file: {}".format(str(e)))
+        logger.error("Failed to write JSON file: {}".format(str(e)))
         return None
 
 

@@ -135,6 +135,6 @@ def create_branch_lines(systems, rooms_centers, room_info):
                 break
     
     logger.info("Total branch lines created: {}".format(len(branch_lines)))
-    logger.debug("==================================")
+    logger.info("==================================")
     
     return branch_lines
