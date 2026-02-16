@@ -37,6 +37,7 @@ The project uses Python's built-in `logging` module for debug and status output.
 By default, Python will output WARNING and ERROR level messages. To enable info or debug output, configure logging at the start of your script:
 
 ```python
+import logging
 import logging_config
 
 # Enable standard output (recommended)
