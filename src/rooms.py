@@ -1,7 +1,10 @@
+import logging
 import Rhino.Geometry as rg
 import random
 import json
 import os
+
+logger = logging.getLogger(__name__)
 
 # Room data with MEP type assignments
 ROOMS_DATA = [
@@ -309,7 +312,7 @@ def load_rooms_from_json(json_file_path=None):
     with open(json_file_path, 'r', encoding='utf-8') as f:
         rooms_data = json.load(f)
     
-    print("Loaded {} rooms from JSON: {}".format(len(rooms_data), json_file_path))
+    logger.info("Loaded {} rooms from JSON: {}".format(len(rooms_data), json_file_path))
     return rooms_data
 
 

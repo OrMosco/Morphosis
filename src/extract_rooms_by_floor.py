@@ -1,6 +1,9 @@
+import logging
 import json
 import os
 import re
+
+logger = logging.getLogger(__name__)
 
 # System name mapping from input data to system_definitions.py
 SYSTEM_NAME_MAPPING = {
@@ -50,7 +53,7 @@ def extract_rooms_by_floor(input_file, floor_name, output_file, x_offset=2.0, y_
                     coords_str = match.group(1)
                     coords = [float(x.strip()) for x in coords_str.split(',')]
                     corridor_center = [coords[0] + x_offset, coords[1] + y_offset, 0.0]
-                    print(f"Found corridor: {room.get('name')} at {corridor_center}")
+                    logger.info(f"Found corridor: {room.get('name')} at {corridor_center}")
         
         # Get systems
         systems = room.get('systems', [])
@@ -122,7 +125,7 @@ def extract_rooms_by_floor(input_file, floor_name, output_file, x_offset=2.0, y_
         
         # Sort other rooms by distance (closest first)
         other_rooms.sort(key=distance_to_corridor)
-        print(f"\nNon-priority rooms sorted by distance to corridor")
+        logger.debug(f"\nNon-priority rooms sorted by distance to corridor")
     
     # Combine: priority rooms first, then sorted others
     rooms_data = priority_rooms + other_rooms
@@ -131,11 +134,11 @@ def extract_rooms_by_floor(input_file, floor_name, output_file, x_offset=2.0, y_
     with open(output_file, 'w', encoding='utf-8') as f:
         json.dump(rooms_data, f, ensure_ascii=False, indent=2)
     
-    print(f"Extracted {len(rooms_data)} rooms from floor '{floor_name}'")
-    print(f"Priority rooms ('{priority_id}'): {len(priority_rooms)}")
-    print(f"Other rooms: {len(other_rooms)}")
-    print(f"Applied offsets: X={x_offset}, Y={y_offset}")
-    print(f"Output saved to: {output_file}")
+    logger.info(f"Extracted {len(rooms_data)} rooms from floor '{floor_name}'")
+    logger.info(f"Priority rooms ('{priority_id}'): {len(priority_rooms)}")
+    logger.info(f"Other rooms: {len(other_rooms)}")
+    logger.info(f"Applied offsets: X={x_offset}, Y={y_offset}")
+    logger.info(f"Output saved to: {output_file}")
     
     return rooms_data
 
@@ -159,13 +162,13 @@ if __name__ == "__main__":
     rooms_data = extract_rooms_by_floor(input_file, floor_name, output_file, x_offset, y_offset)
     
     # Print summary
-    print("\nSummary:")
-    print(f"Total rooms extracted: {len(rooms_data)}")
+    logger.info("\nSummary:")
+    logger.info(f"Total rooms extracted: {len(rooms_data)}")
     
     # Show sample of first few rooms
-    print("\nFirst 3 rooms:")
+    logger.info("\nFirst 3 rooms:")
     for room in rooms_data[:3]:
-        print(f"  - {room['name']} ({room['room_id']})")
-        print(f"    Systems: {len(room['systems'])} system(s)")
+        logger.info(f"  - {room['name']} ({room['room_id']})")
+        logger.info(f"    Systems: {len(room['systems'])} system(s)")
         for sys in room['systems']:
-            print(f"      - {sys['type']}: {sys['point']}")
+            logger.debug(f"      - {sys['type']}: {sys['point']}")

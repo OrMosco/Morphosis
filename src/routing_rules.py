@@ -16,10 +16,13 @@ Terminology:
 
 from __future__ import annotations
 
+import logging
 import json
 import numpy as np
 from pathlib import Path
 from typing import Any, Dict, List, Set
+
+logger = logging.getLogger(__name__)
 
 
 JSON_FILE_PATH = Path(r"C:\Users\Or\Documents\dalus\data\rooms_data_c.json")
@@ -304,7 +307,7 @@ def create_json() -> Dict[str, Any]:
                 old_centroid = room.get("centroid", [])
                 obb_center = calculate_obb_center(polygon)
                 room["centroid"] = obb_center
-                print(f"Room {room.get('number')}: Replaced centroid {old_centroid} with OBB center {obb_center}")
+                logger.debug(f"Room {room.get('number')}: Replaced centroid {old_centroid} with OBB center {obb_center}")
             
             key = room_key_from_number(room.get("number", ""))
             if not key:
@@ -337,8 +340,8 @@ def create_json() -> Dict[str, Any]:
     with output_path.open("w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=2)
     
-    print(f"✅ Created {output_path}")
-    print(f"   Processed {len(rooms_raw)} rooms")
+    logger.info(f"✅ Created {output_path}")
+    logger.info(f"   Processed {len(rooms_raw)} rooms")
     
     return data
 
@@ -346,8 +349,8 @@ def main():
     data = create_json()
     # For demonstration purposes, we print the 5th room's data
     if data and "rooms" in data and len(data["rooms"]) > 4:
-        print("\n📋 Sample room (5th):")
-        print(json.dumps(data["rooms"][4], indent=2))
+        logger.info("\n📋 Sample room (5th):")
+        logger.info(json.dumps(data["rooms"][4], indent=2))
 
 if __name__ == "__main__":
     main()

@@ -1,7 +1,10 @@
 """
 Creates branch lines connecting rooms to MEP systems.
 """
+import logging
 import Rhino.Geometry as rg
+
+logger = logging.getLogger(__name__)
 
 
 def create_branch_lines(systems, rooms_centers, room_info):
@@ -21,7 +24,7 @@ def create_branch_lines(systems, rooms_centers, room_info):
     """
     branch_lines = []
     
-    print("\n=== BRANCH LINE CREATION DEBUG ===")
+    logger.debug("\n=== BRANCH LINE CREATION DEBUG ===")
     
     for i, room_points in enumerate(rooms_centers):
         if i >= len(room_info):
@@ -63,7 +66,7 @@ def create_branch_lines(systems, rooms_centers, room_info):
                                 closest_line = line
                     
                     if closest_point is None:
-                        print("  Room {}: Failed to find closest point".format(i))
+                        logger.warning("  Room {}: Failed to find closest point".format(i))
                         continue
                     
                     main_point = closest_point
@@ -90,18 +93,18 @@ def create_branch_lines(systems, rooms_centers, room_info):
                         if same_y or same_x:
                             # Straight horizontal line after vertical drop
                             branch_polyline = rg.Polyline([p1, p2, main_point])
-                            print("  Room {} ({}) -> 3D: VERTICAL DROP + STRAIGHT to {} (dz={:.2f}, dist={:.2f})".format(
+                            logger.debug("  Room {} ({}) -> 3D: VERTICAL DROP + STRAIGHT to {} (dz={:.2f}, dist={:.2f})".format(
                                 i, mep_type, connection_type, abs(room_z - system_z), closest_distance))
                         else:
                             # L-shape in XY plane after vertical drop
                             corner = rg.Point3d(main_point.X, p2.Y, system_z)
                             branch_polyline = rg.Polyline([p1, p2, corner, main_point])
-                            print("  Room {} ({}) -> 3D: VERTICAL DROP + L-SHAPE to {} (dz={:.2f}, dist={:.2f})".format(
+                            logger.debug("  Room {} ({}) -> 3D: VERTICAL DROP + L-SHAPE to {} (dz={:.2f}, dist={:.2f})".format(
                                 i, mep_type, connection_type, abs(room_z - system_z), closest_distance))
-                            print("    From: ({:.1f}, {:.1f}, {:.1f})".format(p1.X, p1.Y, p1.Z))
-                            print("    Drop to: ({:.1f}, {:.1f}, {:.1f})".format(p2.X, p2.Y, p2.Z))
-                            print("    Corner: ({:.1f}, {:.1f}, {:.1f})".format(corner.X, corner.Y, corner.Z))
-                            print("    To: ({:.1f}, {:.1f}, {:.1f})".format(main_point.X, main_point.Y, main_point.Z))
+                            logger.debug("    From: ({:.1f}, {:.1f}, {:.1f})".format(p1.X, p1.Y, p1.Z))
+                            logger.debug("    Drop to: ({:.1f}, {:.1f}, {:.1f})".format(p2.X, p2.Y, p2.Z))
+                            logger.debug("    Corner: ({:.1f}, {:.1f}, {:.1f})".format(corner.X, corner.Y, corner.Z))
+                            logger.debug("    To: ({:.1f}, {:.1f}, {:.1f})".format(main_point.X, main_point.Y, main_point.Z))
                         
                         branch_curve = branch_polyline.ToNurbsCurve()
                     else:
@@ -117,21 +120,21 @@ def create_branch_lines(systems, rooms_centers, room_info):
                             # Straight line
                             branch_line = rg.Line(room_center_adjusted, main_point)
                             branch_curve = branch_line.ToNurbsCurve()
-                            print("  Room {} ({}) -> 2D: STRAIGHT to {} (dx={:.2f}, dy={:.2f}, dist={:.2f})".format(
+                            logger.debug("  Room {} ({}) -> 2D: STRAIGHT to {} (dx={:.2f}, dy={:.2f}, dist={:.2f})".format(
                                 i, mep_type, connection_type, dx, dy, closest_distance))
                         else:
                             # L-shaped orthogonal polyline - go straight in Y first, then turn in X
                             corner = rg.Point3d(main_point.X, room_center_adjusted.Y, room_center_adjusted.Z)
                             branch_polyline = rg.Polyline([room_center_adjusted, corner, main_point])
                             branch_curve = branch_polyline.ToNurbsCurve()
-                            print("  Room {} ({}) -> 2D: L-SHAPE to {} (dx={:.2f}, dy={:.2f}, dist={:.2f})".format(
+                            logger.debug("  Room {} ({}) -> 2D: L-SHAPE to {} (dx={:.2f}, dy={:.2f}, dist={:.2f})".format(
                                 i, mep_type, connection_type, dx, dy, closest_distance))
                     
                     system.branch_lines.append(branch_curve)
                     branch_lines.append(branch_curve)
                 break
     
-    print("Total branch lines created: {}".format(len(branch_lines)))
-    print("==================================\n")
+    logger.info("Total branch lines created: {}".format(len(branch_lines)))
+    logger.debug("==================================\n")
     
     return branch_lines

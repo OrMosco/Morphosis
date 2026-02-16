@@ -1,8 +1,11 @@
+import logging
 import Rhino.Geometry as rg
 import json
 import os
 import sys
 import importlib
+
+logger = logging.getLogger(__name__)
 
 # Reload routing_rules to get latest changes
 if 'routing_rules' in sys.modules:
@@ -22,7 +25,7 @@ def run(target_level, name_filter=None):
     output_geometry = []
     filtered_rooms = []  # רשימה לשמירת החדרים המסוננים
     
-    print(type(data))
+    logger.debug(type(data))
     for room in data:
         room_name = room.get("name", "")
         room_level = room.get("level", "")
@@ -62,30 +65,30 @@ def run(target_level, name_filter=None):
     filtered_rooms.sort(key=lambda r: r.get('number', ''))
     
     # הדפסת ה-JSON של החדרים המסוננים
-    print("\n=== Filtered Rooms JSON ===")
-    print(json.dumps(filtered_rooms, indent=2, ensure_ascii=False))
+    logger.info("\n=== Filtered Rooms JSON ===")
+    logger.info(json.dumps(filtered_rooms, indent=2, ensure_ascii=False))
     
     # הדפסת רשימה לפי number
-    print("\n=== Rooms By Number ===")
+    logger.info("\n=== Rooms By Number ===")
     for room in filtered_rooms:
         room_number = room.get('number', 'N/A')
         room_name = room.get('name', 'N/A')
-        print(f"\nNumber: {room_number}")
-        print(f"  Name: {room_name}")
+        logger.info(f"\nNumber: {room_number}")
+        logger.info(f"  Name: {room_name}")
         systems = room.get('systems', [])
         if systems:
-            print(f"  Systems:")
+            logger.info(f"  Systems:")
             for system in systems:
-                print(f"    • {system}")
+                logger.debug(f"    • {system}")
         else:
-            print("  Systems: No system")
+            logger.info("  Systems: No system")
         points = room.get('points', [])
         if points:
-            print(f"  Points:")
+            logger.info(f"  Points:")
             for point in points:
-                print(f"    • {point}")
+                logger.debug(f"    • {point}")
         else:
-            print("  Points: No points")
+            logger.info("  Points: No points")
     
     # הוספת טקסטים למספרי החדרים בריינו
     text_geometry = []

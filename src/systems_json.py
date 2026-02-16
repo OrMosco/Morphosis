@@ -4,9 +4,12 @@ Systems JSON Export Module
 Exports MEP systems data to JSON format, organized by system type with main lines
 and branches. Includes metadata like bend count, line length, branch count, etc.
 """
+import logging
 import json
 import os
 import math
+
+logger = logging.getLogger(__name__)
 
 try:
     import Rhino.Geometry as rg
@@ -212,11 +215,11 @@ def export_systems_to_json(systems, output_file):
         Dictionary with export statistics
     """
     if not systems:
-        print("No systems to export")
+        logger.warning("No systems to export")
         return None
     
     if not system_definitions or not hasattr(system_definitions, 'MEP_SYSTEMS_DATA'):
-        print("ERROR: system_definitions not available")
+        logger.warning("ERROR: system_definitions not available")
         return None
     
     # Build output dictionary maintaining system order from MEP_SYSTEMS_DATA
@@ -309,23 +312,23 @@ def export_systems_to_json(systems, output_file):
         with open(output_file, 'w', encoding='utf-8') as f:
             json.dump(output, f, ensure_ascii=False, indent=2)
         
-        print("\n=== SYSTEMS EXPORTED TO JSON ===")
-        print("Output file: {}".format(output_file))
-        print("\nStatistics:")
-        print("  Total systems: {}".format(stats['total_systems']))
-        print("  Systems with main lines: {}".format(stats['systems_with_main']))
-        print("  Systems with branches: {}".format(stats['systems_with_branches']))
-        print("  Total branches: {}".format(stats['total_branches']))
-        print("  Total main line length: {:.2f}m".format(stats['total_main_length']))
-        print("  Total branch length: {:.2f}m".format(stats['total_branch_length']))
-        print("  Total system length: {:.2f}m".format(
+        logger.info("\n=== SYSTEMS EXPORTED TO JSON ===")
+        logger.info("Output file: {}".format(output_file))
+        logger.info("\nStatistics:")
+        logger.info("  Total systems: {}".format(stats['total_systems']))
+        logger.info("  Systems with main lines: {}".format(stats['systems_with_main']))
+        logger.info("  Systems with branches: {}".format(stats['systems_with_branches']))
+        logger.info("  Total branches: {}".format(stats['total_branches']))
+        logger.info("  Total main line length: {:.2f}m".format(stats['total_main_length']))
+        logger.info("  Total branch length: {:.2f}m".format(stats['total_branch_length']))
+        logger.info("  Total system length: {:.2f}m".format(
             stats['total_main_length'] + stats['total_branch_length']
         ))
         
         return stats
     
     except Exception as e:
-        print("ERROR: Failed to write JSON file: {}".format(str(e)))
+        logger.warning("ERROR: Failed to write JSON file: {}".format(str(e)))
         return None
 
 
@@ -334,6 +337,6 @@ if __name__ == "__main__":
     Standalone execution - can be called from Grasshopper or command line.
     Requires systems to be passed as input.
     """
-    print("Systems JSON Export Module")
-    print("This module should be called from main.py after systems are created.")
-    print("Use: import systems_json; systems_json.export_systems_to_json(systems, 'output.json')")
+    logger.info("Systems JSON Export Module")
+    logger.info("This module should be called from main.py after systems are created.")
+    logger.info("Use: import systems_json; systems_json.export_systems_to_json(systems, 'output.json')")
