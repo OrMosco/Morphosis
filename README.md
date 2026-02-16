@@ -30,12 +30,16 @@ Automated MEP (Mechanical, Electrical, Plumbing) system layout and clash detecti
 
 ## Logging
 
-The project uses Python's built-in `logging` module for debug and status output. To configure logging:
+The project uses Python's built-in `logging` module for debug and status output. 
+
+### Quick Start
+
+By default, Python will output WARNING and ERROR level messages. To enable info or debug output, configure logging at the start of your script:
 
 ```python
 import logging_config
 
-# Set logging level (default is INFO)
+# Enable standard output (recommended)
 logging_config.configure_logging(level=logging.INFO)
 
 # Or use convenience functions
@@ -43,9 +47,10 @@ logging_config.set_debug_mode()   # Enable verbose debug output
 logging_config.set_quiet_mode()   # Show only warnings and errors
 ```
 
-Available logging levels:
-- `logging.DEBUG` - Verbose output including all geometry details
-- `logging.INFO` - Standard output with progress and summary information
+### Logging Levels
+
+- `logging.DEBUG` - Verbose output including all geometry details and calculations
+- `logging.INFO` - Standard output with progress and summary information (recommended)
 - `logging.WARNING` - Only warnings and errors
 - `logging.ERROR` - Only errors
 
