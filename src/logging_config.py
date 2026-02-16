@@ -16,18 +16,32 @@ def configure_logging(level=logging.INFO, format_string=None):
     """
     Configure logging for the entire application.
     
+    Warning: This function will reset any existing logging configuration.
+    If you have previously configured logging handlers or formatters,
+    they will be replaced by this configuration.
+    
     Args:
         level: Logging level (logging.DEBUG, logging.INFO, logging.WARNING, logging.ERROR)
         format_string: Optional custom format string for log messages
     
     Example:
+        import logging
         import logging_config
-        logging_config.configure_logging(level=logging.DEBUG)
+        
+        # Configure with INFO level (default)
+        logging_config.configure_logging(level=logging.INFO)
+        
+        # Configure with custom format
+        logging_config.configure_logging(
+            level=logging.DEBUG,
+            format_string='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+        )
     """
     if format_string is None:
         format_string = '[%(levelname)s] %(name)s: %(message)s'
     
     # Configure root logger
+    # Note: force=True will reset any existing logging configuration
     logging.basicConfig(
         level=level,
         format=format_string,
