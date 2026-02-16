@@ -2,8 +2,12 @@
 Main orchestration module for MEP system visualization.
 Coordinates geometry creation, clash detection, and final assembly.
 """
+import logging
 import Rhino.Geometry as rg
 import importlib
+
+# Set up logger for this module
+logger = logging.getLogger(__name__)
 
 # Import all modules
 try:
@@ -165,10 +169,10 @@ def run():
     dimensions = dimension_builder.create_dimension_bars(bbox1, bbox2, row_clearance)
     
     # === 9. CREATE BRANCH LINES (SEPARATELY FOR EACH ROW) ===
-    print("\n=== Creating Branch Lines for Row 1 ===")
+    logger.info("Creating Branch Lines for Row 1")
     branch_lines_row1 = branch_builder.create_branch_lines(row1_systems, rooms_centers, room_info)
     
-    print("\n=== Creating Branch Lines for Row 2 ===")
+    logger.info("Creating Branch Lines for Row 2")
     branch_lines_row2 = branch_builder.create_branch_lines(row2_systems, rooms_centers, room_info)
     
     branch_lines = branch_lines_row1 + branch_lines_row2
@@ -182,11 +186,11 @@ def run():
     if clash_results and 'debug_geometry' in clash_results:
         pipe_geometry = clash_results['debug_geometry'].get('pipe_geometry', [])
         if pipe_geometry:
-            print("\nExtracted {} pipe surfaces for visualization".format(len(pipe_geometry)))
+            logger.debug("Extracted {} pipe surfaces for visualization".format(len(pipe_geometry)))
         
         bend_points = clash_results['debug_geometry'].get('bend_points', [])
         if bend_points:
-            print("Extracted {} bend control points for visualization".format(len(bend_points)))
+            logger.debug("Extracted {} bend control points for visualization".format(len(bend_points)))
     
     # === 11. REBUILD GEOMETRY AFTER BENDS ===
     main_lines = [s.main_line for s in systems if s.main_line]
@@ -217,7 +221,7 @@ def run():
     # Add pipe geometry for visualization
     if pipe_geometry:
         result.extend(pipe_geometry)
-        print("\nAdded {} pipe surfaces to Rhino output".format(len(pipe_geometry)))
+        logger.debug("Added {} pipe surfaces to Rhino output".format(len(pipe_geometry)))
     
     # === 14. ORGANIZE LINES BY SYSTEM TYPE ===
     organized = None
@@ -237,17 +241,17 @@ def run():
     # Add debug offset curves (before Z translation)
     if debug_offset_curves:
         result.extend(debug_offset_curves)
-        print("\nAdded {} offset curves (before Z translation) for debugging".format(len(debug_offset_curves)))
+        logger.debug("Added {} offset curves (before Z translation) for debugging".format(len(debug_offset_curves)))
     
     # Add Z-translated curves (before bending)
     if z_translated_curves:
         result.extend(z_translated_curves)
-        print("Added {} Z-translated curves (before bending) for debugging".format(len(z_translated_curves)))
+        logger.debug("Added {} Z-translated curves (before bending) for debugging".format(len(z_translated_curves)))
     
     # Add bend control points for debugging
     if bend_points:
         result.extend(bend_points)
-        print("Added {} bend control points for debugging".format(len(bend_points)))
+        logger.debug("Added {} bend control points for debugging".format(len(bend_points)))
     """
     return result, organized
 
@@ -284,7 +288,7 @@ def _create_copy_at_origin(row1, circles_row1, row2, circles_row2, bbox1_curve, 
         copied.Translate(translation)
         copy_geom.append(copied)
     
-    print("\nCreated {} copied geometries at origin".format(len(copy_geom)))
+    logger.debug("Created {} copied geometries at origin".format(len(copy_geom)))
     
     return copy_geom
 
@@ -442,8 +446,8 @@ def _create_corridor_paths_row2(systems, row1_start_point, row2_start_point,
             
             system.main_line = curve
     
-    print("\nRow 2: Created corridor paths for {} systems".format(len(systems)))
-    print("  Z depth range: {:.2f} to {:.2f}".format(
+    logger.debug("Row 2: Created corridor paths for {} systems".format(len(systems)))
+    logger.debug("  Z depth range: {:.2f} to {:.2f}".format(
         -(max_row1_diameter + row_clearance + max([s.radius for s in systems])),
         -(max_row1_diameter + row_clearance + min([s.radius for s in systems]))
     ))
@@ -466,9 +470,9 @@ def _run_clash_detection(systems):
     
     # Print debug info
     if clash_results:
-        print("\n=== CLASH DETECTION RESULTS ===")
-        print("Total clashes: {}".format(clash_results['debug_data']['clashes_detected']))
+        logger.info("CLASH DETECTION RESULTS")
+        logger.debug("Total clashes: {}".format(clash_results['debug_data']['clashes_detected']))
         if 'bends_applied' in clash_results['debug_data']:
-            print("Bends applied: {}".format(clash_results['debug_data']['bends_applied']))
+            logger.debug("Bends applied: {}".format(clash_results['debug_data']['bends_applied']))
     
     return clash_results

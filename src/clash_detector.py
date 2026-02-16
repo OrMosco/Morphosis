@@ -10,9 +10,13 @@ Uses pipe radius to detect volumetric clashes, computes overlap depth,
 groups nearby clashes, and determines where bends are required.
 """
 
+import logging
 import clr
 clr.AddReference("RhinoCommon")
 import Rhino.Geometry as rg
+
+# Set up logger for this module
+logger = logging.getLogger(__name__)
 
 
 class PipeSegment:
@@ -150,39 +154,39 @@ def detect_clashes(systems, config=None):
     # Phase 1: Extract pipe segments from systems
     segments = _extract_segments_from_systems(systems, config)
     
-    print(f"[Clash Detector] Extracted {len(segments)} pipe segments")
+    logger.info(f"Extracted {len(segments)} pipe segments")
     for seg in segments:
-        print(f"  - {seg}")
+        logger.debug(f"  - {seg}")
     
     # Phase 2: Detect clashes between segments
     clash_count = _detect_segment_clashes(segments, config)
     
-    print(f"[Clash Detector] Detected {clash_count} clashes")
+    logger.info(f"Detected {clash_count} clashes")
     
     # Phase 3: Cluster clashes per segment
     all_clusters = _cluster_clashes_per_segment(segments, config)
     
-    print(f"[Clash Detector] Formed {len(all_clusters)} clusters")
+    logger.info(f"Formed {len(all_clusters)} clusters")
     for cluster in all_clusters:
-        print(f"  - Cluster on segment {cluster.segment.system_name}({cluster.segment.role}) #{cluster.segment.segment_id}:")
-        print(f"    Size={cluster.cluster_size}, Max overlap={cluster.max_overlap:.2f}mm, Param range={cluster.param_start:.2f}-{cluster.param_end:.2f}")
+        logger.debug(f"  - Cluster on segment {cluster.segment.system_name}({cluster.segment.role}) #{cluster.segment.segment_id}:")
+        logger.debug(f"    Size={cluster.cluster_size}, Max overlap={cluster.max_overlap:.2f}mm, Param range={cluster.param_start:.2f}-{cluster.param_end:.2f}")
     
     # Phase 4: Apply bend decision logic
     bend_decisions = _apply_bend_decision_logic(all_clusters, config)
     
-    print(f"\n[Clash Detector] Bend decisions: {bend_decisions['bends_required']} clusters require bends")
+    logger.debug(f"[Clash Detector] Bend decisions: {bend_decisions['bends_required']} clusters require bends")
     for cluster in bend_decisions['bending_clusters']:
-        print(f"  - Segment {cluster.segment.system_name}({cluster.segment.role}) #{cluster.segment.segment_id} must bend")
-        print(f"    Reason: {cluster.bend_reason}")
+        logger.debug(f"  - Segment {cluster.segment.system_name}({cluster.segment.role}) #{cluster.segment.segment_id} must bend")
+        logger.debug(f"    Reason: {cluster.bend_reason}")
     
     # Phase 5: Generate bend geometry
     bend_results = _generate_bend_geometry(bend_decisions['bending_clusters'], systems, config)
     
-    print(f"\n[Clash Detector] Geometry generation: {bend_results['bends_applied']} bends applied successfully")
+    logger.debug(f"[Clash Detector] Geometry generation: {bend_results['bends_applied']} bends applied successfully")
     if bend_results['failed_bends']:
-        print(f"  WARNING: {len(bend_results['failed_bends'])} bends failed validation")
+        logger.warning(f"{len(bend_results['failed_bends'])} bends failed validation")
         for failure in bend_results['failed_bends']:
-            print(f"    - Segment #{failure['segment_id']}: {failure['reason']}")
+            logger.debug(f"    - Segment #{failure['segment_id']}: {failure['reason']}")
     
     # Collect debug geometry
     debug_clash_points = []
@@ -200,9 +204,9 @@ def detect_clashes(systems, config=None):
     
     # Phase 6: Generate 3D pipe visualization (optional)
     if config.get('generate_pipes', False):
-        print(f"\n[Clash Detector] Phase 6: Generating 3D pipe geometry for visualization...")
+        logger.debug(f"[Clash Detector] Phase 6: Generating 3D pipe geometry for visualization...")
         debug_pipe_geometry = _generate_pipe_visualization(systems)
-        print(f"  Generated {len(debug_pipe_geometry)} pipe surfaces")
+        logger.debug(f"  Generated {len(debug_pipe_geometry)} pipe surfaces")
     
     # Prepare return structure
     result = {
@@ -278,7 +282,7 @@ def _extract_segments_from_systems(systems, config):
                 )
                 segments.append(segment)
                 segment_counter += 1
-                print(f"  Extracted main line: {system.name}, {len(points)} vertices (preserved)")
+                logger.debug(f"  Extracted main line: {system.name}, {len(points)} vertices (preserved)")
         
         # Extract branch lines if they exist - PRESERVE ORIGINAL VERTICES
         if hasattr(system, 'branch_lines') and system.branch_lines:
@@ -305,7 +309,7 @@ def _extract_segments_from_systems(systems, config):
                     )
                     segments.append(segment)
                     segment_counter += 1
-                    print(f"  Extracted branch {br_idx}: {system.name}, {len(points)} vertices (preserved)")
+                    logger.debug(f"  Extracted branch {br_idx}: {system.name}, {len(points)} vertices (preserved)")
     
     return segments
 
@@ -332,7 +336,7 @@ def _extract_polyline_from_curve(curve):
         if polyline[0]:  # Success
             points = list(polyline[1])
             if len(points) >= 2:
-                print(f"    Extracted {len(points)} polyline vertices from curve")
+                logger.debug(f"    Extracted {len(points)} polyline vertices from curve")
                 return points
         
         # If curve is degree 1, extract edit points (these ARE the polyline vertices)
@@ -342,7 +346,7 @@ def _extract_polyline_from_curve(curve):
                 cp = curve.Points[i]
                 points.append(rg.Point3d(cp.Location))
             if len(points) >= 2:
-                print(f"    Extracted {len(points)} control points from degree-1 curve")
+                logger.debug(f"    Extracted {len(points)} control points from degree-1 curve")
                 return points
         
         # For higher-degree curves, try to get greville points or sample densely
@@ -356,7 +360,7 @@ def _extract_polyline_from_curve(curve):
         
         if len(greville_params) >= 2:
             points = [curve.PointAt(t) for t in greville_params]
-            print(f"    Extracted {len(points)} Greville points from curve")
+            logger.debug(f"    Extracted {len(points)} Greville points from curve")
             return points
         
         # Last resort: dense sampling
@@ -367,11 +371,11 @@ def _extract_polyline_from_curve(curve):
             for i in range(num_samples + 1):
                 t = domain.Min + (domain.Max - domain.Min) * (i / float(num_samples))
                 points.append(curve.PointAt(t))
-            print(f"    Dense sampling: {len(points)} points from curve")
+            logger.debug(f"    Dense sampling: {len(points)} points from curve")
             return points
         
     except Exception as e:
-        print(f"    Warning: Failed to extract polyline vertices: {str(e)}")
+        logger.debug(f"    Warning: Failed to extract polyline vertices: {str(e)}")
         return None
     
     return None
@@ -412,7 +416,7 @@ def _sample_curve_points(curve, sample_distance):
     # Always include end point
     points.append(curve.PointAtEnd)
     
-    print(f"    Fallback sampling: {len(points)} points at {sample_distance}mm intervals")
+    logger.debug(f"    Fallback sampling: {len(points)} points at {sample_distance}mm intervals")
     
     return points
 
@@ -502,7 +506,7 @@ def _detect_segment_clashes(segments, config):
                 seg_b.clashes.append(clash_b)
                 clash_count += 1
                 
-                print(f"  Clash: {seg_a.system_name}({seg_a.role}) ↔ {seg_b.system_name}({seg_b.role}), overlap={clash_result['overlap']:.2f}")
+                logger.debug(f"  Clash: {seg_a.system_name}({seg_a.role}) ↔ {seg_b.system_name}({seg_b.role}), overlap={clash_result['overlap']:.2f}")
     
     return clash_count
 
@@ -825,7 +829,7 @@ def _apply_bend_decision_logic(clusters, config):
         
         if conflicting_segment_ids & segments_already_bending:
             # Other segment is handling this clash - skip
-            print(f"  [Skip] Segment {segment.system_name}({segment.role}) #{segment.segment_id} - conflict resolved by other segment")
+            logger.debug(f"  [Skip] Segment {segment.system_name}({segment.role}) #{segment.segment_id} - conflict resolved by other segment")
             continue
         
         reasons = []
@@ -923,7 +927,7 @@ def _generate_bend_geometry(bending_clusters, systems, config):
                 'reason': f"Exception: {str(e)}"
             })
     
-    print(f"\n[Bend Geometry] Collected {len(all_bend_points)} bend control points for visualization")
+    logger.debug(f"[Bend Geometry] Collected {len(all_bend_points)} bend control points for visualization")
     
     return {
         'bends_applied': bends_applied,
@@ -1009,15 +1013,15 @@ def _create_bend_for_cluster(cluster, config):
     horizontal_distance_to_end = ((branch_end.X - last_clash_point.X)**2 + 
                                   (branch_end.Y - last_clash_point.Y)**2)**0.5
     
-    print(f"\n[Bend Measurement] Segment {segment.system_name}({segment.role}) #{segment.segment_id}:")
-    print(f"  Original polyline: {len(points)} vertices")
-    print(f"  Branch start: ({branch_start.X:.1f}, {branch_start.Y:.1f}, {branch_start.Z:.1f})")
-    print(f"  First clash:  ({first_clash_point.X:.1f}, {first_clash_point.Y:.1f})")
-    print(f"  Last clash:   ({last_clash_point.X:.1f}, {last_clash_point.Y:.1f})")
-    print(f"  Branch end:   ({branch_end.X:.1f}, {branch_end.Y:.1f}, {branch_end.Z:.1f})")
-    print(f"  Distance start -> first clash: {horizontal_distance_to_first:.2f}mm")
-    print(f"  Distance last clash -> end:    {horizontal_distance_to_end:.2f}mm")
-    print(f"  Local direction: ({direction.X:.3f}, {direction.Y:.3f}, {direction.Z:.3f})")
+    logger.debug(f"[Bend Measurement] Segment {segment.system_name}({segment.role}) #{segment.segment_id}:")
+    logger.debug(f"  Original polyline: {len(points)} vertices")
+    logger.debug(f"  Branch start: ({branch_start.X:.1f}, {branch_start.Y:.1f}, {branch_start.Z:.1f})")
+    logger.debug(f"  First clash:  ({first_clash_point.X:.1f}, {first_clash_point.Y:.1f})")
+    logger.debug(f"  Last clash:   ({last_clash_point.X:.1f}, {last_clash_point.Y:.1f})")
+    logger.debug(f"  Branch end:   ({branch_end.X:.1f}, {branch_end.Y:.1f}, {branch_end.Z:.1f})")
+    logger.debug(f"  Distance start -> first clash: {horizontal_distance_to_first:.2f}mm")
+    logger.debug(f"  Distance last clash -> end:    {horizontal_distance_to_end:.2f}mm")
+    logger.debug(f"  Local direction: ({direction.X:.3f}, {direction.Y:.3f}, {direction.Z:.3f})")
     
     # Step 2: Compute drop depth
     R_max_other = 0.0
@@ -1027,14 +1031,14 @@ def _create_bend_for_cluster(cluster, config):
     DROP_DEPTH = R_max_other * 2.0 + R_self
     Z_down = original_z - DROP_DEPTH
     
-    print(f"  Drop depth: {DROP_DEPTH:.2f}mm, Z_down: {Z_down:.2f}")
+    logger.debug(f"  Drop depth: {DROP_DEPTH:.2f}mm, Z_down: {Z_down:.2f}")
     
     # Step 3: Determine entry and exit points and their insertion indices
     if horizontal_distance_to_first < DISTANCE_THRESHOLD:
         # Bend starts at first vertex
         entry_insert_index = 0
         P_entry = points[0]
-        print(f"  Decision: Drop at branch start (index 0)")
+        logger.debug(f"  Decision: Drop at branch start (index 0)")
     else:
         # Bend starts before first clash - find insertion point
         P_entry = rg.Point3d(
@@ -1043,61 +1047,61 @@ def _create_bend_for_cluster(cluster, config):
             original_z
         )
         entry_insert_index = _find_insertion_index(P_entry, points)
-        print(f"  Decision: Drop before clash (insert at index {entry_insert_index})")
+        logger.debug(f"  Decision: Drop before clash (insert at index {entry_insert_index})")
     
     if horizontal_distance_to_end < DISTANCE_THRESHOLD:
         # Bend ends at last vertex
         exit_insert_index = len(points) - 1
         P_exit = points[-1]
-        print(f"  Decision: Rise at branch end (index {exit_insert_index})")
+        logger.debug(f"  Decision: Rise at branch end (index {exit_insert_index})")
     else:
         # Bend ends after last clash - find insertion point
         exit_x = last_clash_point.X + direction.X * EXIT_OFFSET
         exit_y = last_clash_point.Y + direction.Y * EXIT_OFFSET
         P_exit = rg.Point3d(exit_x, exit_y, original_z)
         exit_insert_index = _find_insertion_index(P_exit, points)
-        print(f"  Decision: Rise after clash (insert at index {exit_insert_index})")
+        logger.debug(f"  Decision: Rise after clash (insert at index {exit_insert_index})")
     
     # Step 4: Build new polyline - PRESERVE ALL ORIGINAL VERTICES
     new_points = []
     
-    print(f"\n  [Building new polyline]")
+    logger.debug(f"  [Building new polyline]")
     
     # Phase 1: Add all original vertices BEFORE entry point
     for i in range(entry_insert_index + 1):
         new_points.append(points[i])
-        print(f"    Added original vertex [{i}]: ({points[i].X:.1f}, {points[i].Y:.1f}, {points[i].Z:.1f})")
+        logger.debug(f"    Added original vertex [{i}]: ({points[i].X:.1f}, {points[i].Y:.1f}, {points[i].Z:.1f})")
     
     # Phase 2: Add ENTRY point (if not already at a vertex)
     if P_entry.DistanceTo(points[entry_insert_index]) > 0.1:
         new_points.append(P_entry)
-        print(f"    Added ENTRY point: ({P_entry.X:.1f}, {P_entry.Y:.1f}, {P_entry.Z:.1f})")
+        logger.debug(f"    Added ENTRY point: ({P_entry.X:.1f}, {P_entry.Y:.1f}, {P_entry.Z:.1f})")
     
     # Phase 3: Add DOWN point (vertical drop)
     P_down = rg.Point3d(P_entry.X, P_entry.Y, Z_down)
     new_points.append(P_down)
-    print(f"    Added DOWN point: ({P_down.X:.1f}, {P_down.Y:.1f}, {P_down.Z:.1f})")
+    logger.debug(f"    Added DOWN point: ({P_down.X:.1f}, {P_down.Y:.1f}, {P_down.Z:.1f})")
     
     # Phase 4: Add ALL intermediate vertices at LOWERED Z
     # These vertices are in the clash zone and need to pass under
     for i in range(entry_insert_index + 1, exit_insert_index):
         pt_lowered = rg.Point3d(points[i].X, points[i].Y, Z_down)
         new_points.append(pt_lowered)
-        print(f"    Added lowered vertex [{i}]: ({pt_lowered.X:.1f}, {pt_lowered.Y:.1f}, {pt_lowered.Z:.1f}) [original Z: {points[i].Z:.1f}]")
+        logger.debug(f"    Added lowered vertex [{i}]: ({pt_lowered.X:.1f}, {pt_lowered.Y:.1f}, {pt_lowered.Z:.1f}) [original Z: {points[i].Z:.1f}]")
     
     # Phase 5: Add UNDER point (horizontal end point at Z_down, before rise)
     P_under = rg.Point3d(P_exit.X, P_exit.Y, Z_down)
     new_points.append(P_under)
-    print(f"    Added UNDER point: ({P_under.X:.1f}, {P_under.Y:.1f}, {P_under.Z:.1f})")
+    logger.debug(f"    Added UNDER point: ({P_under.X:.1f}, {P_under.Y:.1f}, {P_under.Z:.1f})")
     
     # Phase 6: Add UP point (vertical rise)
     new_points.append(P_exit)
-    print(f"    Added UP point: ({P_exit.X:.1f}, {P_exit.Y:.1f}, {P_exit.Z:.1f})")
+    logger.debug(f"    Added UP point: ({P_exit.X:.1f}, {P_exit.Y:.1f}, {P_exit.Z:.1f})")
     
     # Phase 7: Add all remaining original vertices AFTER exit point
     for i in range(exit_insert_index + 1, len(points)):
         new_points.append(points[i])
-        print(f"    Added original vertex [{i}]: ({points[i].X:.1f}, {points[i].Y:.1f}, {points[i].Z:.1f})")
+        logger.debug(f"    Added original vertex [{i}]: ({points[i].X:.1f}, {points[i].Y:.1f}, {points[i].Z:.1f})")
     
     # Remove consecutive duplicates
     cleaned_points = [new_points[0]]
@@ -1109,22 +1113,22 @@ def _create_bend_for_cluster(cluster, config):
     if len(cleaned_points) < 2:
         return {'success': False, 'error': 'Invalid polyline after bend insertion'}
     
-    print(f"\n  [Summary]")
-    print(f"    Original polyline: {len(points)} vertices")
-    print(f"    New polyline: {len(cleaned_points)} vertices")
-    print(f"    Vertices added: {len(cleaned_points) - len(points)}")
-    print(f"    Vertices before entry: {entry_insert_index + 1}")
-    print(f"    Vertices lowered (clash zone): {max(0, exit_insert_index - entry_insert_index - 1)}")
-    print(f"    Vertices after exit: {len(points) - exit_insert_index - 1}")
+    logger.debug(f"  [Summary]")
+    logger.debug(f"    Original polyline: {len(points)} vertices")
+    logger.debug(f"    New polyline: {len(cleaned_points)} vertices")
+    logger.debug(f"    Vertices added: {len(cleaned_points) - len(points)}")
+    logger.debug(f"    Vertices before entry: {entry_insert_index + 1}")
+    logger.debug(f"    Vertices lowered (clash zone): {max(0, exit_insert_index - entry_insert_index - 1)}")
+    logger.debug(f"    Vertices after exit: {len(points) - exit_insert_index - 1}")
     
     # Debug: Show combined vertex list
-    print(f"\n  [Combined Vertex List - Old vs New]")
-    print(f"    OLD VERTICES:")
+    logger.debug(f"  [Combined Vertex List - Old vs New]")
+    logger.debug(f"    OLD VERTICES:")
     for i, pt in enumerate(points):
-        print(f"      [{i}] ({pt.X:.1f}, {pt.Y:.1f}, {pt.Z:.1f})")
-    print(f"    NEW VERTICES:")
+        logger.debug(f"      [{i}] ({pt.X:.1f}, {pt.Y:.1f}, {pt.Z:.1f})")
+    logger.debug(f"    NEW VERTICES:")
     for i, pt in enumerate(cleaned_points):
-        print(f"      [{i}] ({pt.X:.1f}, {pt.Y:.1f}, {pt.Z:.1f})")
+        logger.debug(f"      [{i}] ({pt.X:.1f}, {pt.Y:.1f}, {pt.Z:.1f})")
     
     return {
         'success': True,
@@ -1308,28 +1312,28 @@ def _apply_bend_to_system(segment, new_points, systems):
         new_curve = new_polyline.ToNurbsCurve()
         
         # Verify Z values are preserved
-        print("\n[Apply Bend] Segment {}({}) #{}".format(segment.system_name, segment.role, segment.segment_id))
-        print("  Original first point Z: {:.2f}".format(segment.polyline_points[0].Z))
-        print("  New first point Z: {:.2f}".format(new_points[0].Z))
-        print("  Original last point Z: {:.2f}".format(segment.polyline_points[-1].Z))
-        print("  New last point Z: {:.2f}".format(new_points[-1].Z))
+        logger.debug("[Apply Bend] Segment {}({}) #{}".format(segment.system_name, segment.role, segment.segment_id))
+        logger.debug("  Original first point Z: {:.2f}".format(segment.polyline_points[0].Z))
+        logger.debug("  New first point Z: {:.2f}".format(new_points[0].Z))
+        logger.debug("  Original last point Z: {:.2f}".format(segment.polyline_points[-1].Z))
+        logger.debug("  New last point Z: {:.2f}".format(new_points[-1].Z))
         
         # Replace appropriate geometry
         if segment.role == "main":
             system.main_line = new_curve
-            print("  Updated main_line")
+            logger.debug("  Updated main_line")
         elif segment.role == "branch" and branch_idx is not None:
             if 0 <= branch_idx < len(system.branch_lines):
                 old_curve = system.branch_lines[branch_idx]
                 if old_curve:
-                    print("  Old branch curve start Z: {:.2f}".format(old_curve.PointAtStart.Z))
-                    print("  Old branch curve end Z: {:.2f}".format(old_curve.PointAtEnd.Z))
+                    logger.debug("  Old branch curve start Z: {:.2f}".format(old_curve.PointAtStart.Z))
+                    logger.debug("  Old branch curve end Z: {:.2f}".format(old_curve.PointAtEnd.Z))
                 
                 system.branch_lines[branch_idx] = new_curve
                 
-                print("  Updated branch_lines[{}]".format(branch_idx))
-                print("  New branch curve start Z: {:.2f}".format(new_curve.PointAtStart.Z))
-                print("  New branch curve end Z: {:.2f}".format(new_curve.PointAtEnd.Z))
+                logger.debug("  Updated branch_lines[{}]".format(branch_idx))
+                logger.debug("  New branch curve start Z: {:.2f}".format(new_curve.PointAtStart.Z))
+                logger.debug("  New branch curve end Z: {:.2f}".format(new_curve.PointAtEnd.Z))
         
         # Update segment's internal points for potential re-detection
         segment.polyline_points = new_points
@@ -1430,11 +1434,11 @@ def print_lines_by_system_type(systems):
     """
     organized = get_lines_by_system_type(systems)
     
-    print("\n[Lines Organized by System Type]")
+    logger.debug("[Lines Organized by System Type]")
     for system_type in sorted(organized.keys()):
         data = organized[system_type]
-        print(f"\n{system_type}:")
-        print(f"  Main lines: {len(data['main_lines'])}")
-        print(f"  Branch lines: {len(data['branch_lines'])}")
+        logger.debug(f"{system_type}:")
+        logger.debug(f"  Main lines: {len(data['main_lines'])}")
+        logger.debug(f"  Branch lines: {len(data['branch_lines'])}")
     
     return organized
