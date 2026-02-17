@@ -78,3 +78,37 @@ To run tests:
 ```bash
 python test_polygon_centerline.py
 ```
+
+## 🚀 Web Migration Plan
+
+This project is being migrated to a **web-based application** to eliminate the Rhino/Grasshopper dependency and enable browser-based 3D visualization using **Three.js**.
+
+### Documentation
+
+- **📋 [Migration Summary](MIGRATION_SUMMARY.md)** - Quick overview with key points (8 pages)
+- **📖 [Full Migration Plan](WEB_MIGRATION_PLAN.md)** - Comprehensive technical documentation (50+ pages)
+
+### Why Migrate?
+
+- ✅ **No expensive Rhino licenses** - Free to use, cloud-based
+- ✅ **Platform independence** - Works on any device with a browser
+- ✅ **Modern UI/UX** - Intuitive interface for designers
+- ✅ **Collaboration ready** - Multi-user support
+- ✅ **Cloud accessibility** - Work from anywhere
+
+### Proposed Stack
+
+- **Frontend:** React + TypeScript + Three.js + Material-UI
+- **Backend:** Python FastAPI + PostgreSQL + PostGIS
+- **3D:** Three.js with React Three Fiber
+- **Timeline:** 6-9 months (4-5 phases)
+- **Cost:** $150K-$250K development + $400-5K/mo hosting
+
+### Next Steps
+
+1. Review [migration documents](MIGRATION_SUMMARY.md)
+2. Technical proof of concept (2 weeks)
+3. Assemble development team
+4. Begin Phase 1: Core infrastructure
+
+For questions or to discuss the migration plan, please open an issue.
