@@ -6,46 +6,46 @@ from System.Drawing import Color
 # Format: "Name": (radius, clearance_left, clearance_right, Color)
 MEP_SYSTEMS_DATA = {
     "Vent Bath": {
-        "radius": 0.1, 
-        "clearance_left": 0.10, 
-        "clearance_right": 0.10, 
+        "radius": 0.125, 
+        "clearance_left": 0.07, 
+        "clearance_right": 0.025, 
         "color": Color.Blue,
-        "priority": 10  # Lower = higher priority (largest vent)
+        "priority": 30  # Lower = higher priority (largest vent)
     },
     "Vent Kitchens": {
-        "radius": 0.1, 
-        "clearance_left": 0.10, 
-        "clearance_right": 0.10, 
+        "radius": 0.075, 
+        "clearance_left": 0.00, 
+        "clearance_right": 0.07, 
         "color": Color.Magenta,
-        "priority": 20
+        "priority": 10
     },
     "Drainage HVAC": {
         "radius": 0.05, 
-        "clearance_left": 0.05, 
-        "clearance_right": 0.05, 
+        "clearance_left": 0.02, 
+        "clearance_right": 0.02, 
         "color": Color.Yellow,
         "priority": 10
     },
     "Drainage": {
-        "radius": 0.06, 
+        "radius": 0.055, 
         "clearance_left": 0.02, 
         "clearance_right": 0.01, 
         "color": Color.Green,
-        "priority": 10
+        "priority": 80
     },
     "Water": {
-        "radius": 0.04, 
-        "clearance_left": 0.01, 
+        "radius": 0.02, 
+        "clearance_left": 0.005, 
         "clearance_right": 0.01, 
         "color": Color.Purple,
-        "priority": 50
+        "priority": 10
     },
     "Gas": {
         "radius": 0.02, 
-        "clearance_left": 0.07, 
+        "clearance_left": 0.005, 
         "clearance_right": 0.01, 
         "color": Color.Red,
-        "priority": 60  # Higher priority due to safety
+        "priority": 10  # Higher priority due to safety
     },
     "Sprinklers": {
         "radius": 0.03, 
@@ -56,15 +56,15 @@ MEP_SYSTEMS_DATA = {
     },
     "Electrical": {
         "radius": 0.1, 
-        "clearance_left": 0.1, 
-        "clearance_right": 0.1, 
+        "clearance_left": 0.025, 
+        "clearance_right": 0.025, 
         "color": Color.Cyan,
-        "priority": 70
+        "priority": 80
     },
     "Communication": {
-        "radius": 0.1, 
+        "radius": 0.2, 
         "clearance_left": 0.1, 
-        "clearance_right": 0.1, 
+        "clearance_right": 0.025, 
         "color": Color.Brown,
         "priority": 80  # Lowest priority (most flexible)
     }

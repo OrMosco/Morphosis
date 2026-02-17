@@ -109,9 +109,18 @@ def run():
     rooms_centers, room_info = _load_rooms()
     
     # === 3. CONFIGURATION ===
-    drop_indices = [2,4,5,8]  # Systems to move to row 2
+    drop_indices = []  # Systems to move to row 2
+    row1_order = [0,3,2,4,4,5,7,1]  # Optional: reorder row 1 systems by index (e.g., [2,0,1,3,4] to put 3rd system first)
     row_clearance = 0.2  # Vertical spacing between rows
-    
+
+    # === 4. SEPARATE SYSTEMS INTO ROWS AND APPLY REORDERING ===
+    row1_systems = [s for i, s in enumerate(systems) if i not in drop_indices]
+    row2_systems = [systems[i] for i in drop_indices]
+
+    # Apply row 1 reordering if specified
+    if row1_order:
+        row1_systems = [row1_systems[i] for i in row1_order]
+
     # Get start point from JSON corridor path
     if corridor_path:
         base_corridor = corridor_path.example_curve()
@@ -122,17 +131,13 @@ def run():
             start_point = rg.Point3d(0, 0, 0)
     else:
         start_point = rg.Point3d(0, 0, 0)
-    
-    # === 4. CREATE ROW 1 GEOMETRY ===
+
+    # === 5. CREATE ROW 1 GEOMETRY (with reordered systems) ===
     row1, circles_row1, colors_row1, _ = geometry_builder.create_system_row(
-        systems, start_point, drop_indices
+        row1_systems, start_point
     )
     bbox1, bbox1_curve = geometry_builder.bounding_box_as_polyline(row1)
-    
-    # === 5. SEPARATE SYSTEMS INTO ROWS ===
-    row1_systems = [s for i, s in enumerate(systems) if i not in drop_indices]
-    row2_systems = [systems[i] for i in drop_indices]
-    
+
     # === 6. CREATE CORRIDOR PATHS FOR ROW 1 ===
     debug_offset_curves = _create_corridor_paths(row1_systems, start_point)
     
