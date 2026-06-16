@@ -78,3 +78,62 @@ To run tests:
 ```bash
 python test_polygon_centerline.py
 ```
+
+## 🚀 Web Migration Plan
+
+This project is being migrated to a **web-based application** to eliminate the Rhino/Grasshopper dependency and enable browser-based 3D visualization using **Three.js**.
+
+### 👨‍💻 For Developers: Start Here
+
+**Ready to build the web app?** Follow the step-by-step implementation guide:
+
+➡️ **[DEVELOPER_GUIDE.md](DEVELOPER_GUIDE.md)** - Complete implementation instructions (1,200+ lines)
+
+This guide provides:
+- ✅ **Phase-by-phase setup** (6 phases, detailed instructions)
+- ✅ **Exact commands to run** for every step
+- ✅ **Complete code examples** (frontend & backend)
+- ✅ **Copy-paste ready** configurations
+- ✅ **Database schema** and setup scripts
+- ✅ **Testing & deployment** instructions
+- ✅ **Troubleshooting guide**
+
+Start building immediately - no planning documents needed!
+
+### 📚 Planning & Architecture Documents
+
+For project managers and stakeholders:
+
+- **📋 [Migration Summary](MIGRATION_SUMMARY.md)** - Quick overview (8 pages) - timeline, costs, tech stack
+- **📖 [Full Migration Plan](WEB_MIGRATION_PLAN.md)** - Comprehensive technical documentation (50+ pages) - architecture, risks, detailed planning
+
+### Why Migrate?
+
+- ✅ **No expensive Rhino licenses** - Free to use, cloud-based
+- ✅ **Platform independence** - Works on any device with a browser
+- ✅ **Modern UI/UX** - Intuitive interface for designers
+- ✅ **Collaboration ready** - Multi-user support
+- ✅ **Cloud accessibility** - Work from anywhere
+
+### Technology Stack
+
+- **Frontend:** React + TypeScript + Three.js + Material-UI
+- **Backend:** Python FastAPI + PostgreSQL + PostGIS
+- **3D:** Three.js with React Three Fiber
+- **Timeline:** 6-9 months (6 phases)
+- **Cost:** $150K-$250K development + $400-5K/mo hosting
+
+### Quick Start
+
+```bash
+# For developers ready to build:
+1. Read DEVELOPER_GUIDE.md
+2. Follow Phase 1 setup (Week 1-2)
+3. Build incrementally through all phases
+
+# For planning and budgeting:
+1. Read MIGRATION_SUMMARY.md
+2. Review full WEB_MIGRATION_PLAN.md for details
+```
+
+For questions or to discuss the migration plan, please open an issue.
