@@ -20,6 +20,11 @@ wheels/
 .installed.cfg
 *.egg
 
+# Temporary files
+tmpclaude-*
+*.tmp
+*.temp
+
 # Grasshopper
 *.gh.bak
 *.3dm.bak
